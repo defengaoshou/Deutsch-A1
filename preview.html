@@ -51,7 +51,17 @@ button[aria-pressed="true"]{background:#e2f0e6;color:#18583f;border-color:#91baa
 <header><div><small>DEUTSCH / A1 / GRAMMATIK</small><h1>A1 · 语法学习室</h1></div><button id="grammarBack">返回课程</button></header>
 <div class="layout grammar-layout">
 <aside class="panel"><h2>语法专题</h2><div id="grammarList" class="list"></div></aside>
-<main class="panel grammar-main"><div id="grammarNumber" class="muted"></div><h1 id="grammarTitle"></h1><p id="grammarIntro"></p><p id="grammarSource" class="grammar-source"></p><section><h2>语法规则</h2><ul id="grammarRules"></ul></section><section><h2>变位与用法</h2><div id="grammarTable" class="grammar-table-wrap"></div></section><section id="grammarVisualSection" hidden><h2>图解与场景 · Grammatik im Bild</h2><div id="grammarVisuals"></div></section><section><h2>例句 · Beispiele</h2><div id="grammarExamples"></div><p id="grammarAudioStatus" role="status" class="muted"></p></section><section id="grammarPractice"><h2>语法训练 · Übungen</h2><div class="grammar-training-controls"><label for="grammarType">训练方式</label><select id="grammarType"><option value="all">专题完整训练</option><option value="choice">选择题</option><option value="fill">动词 / 冠词填空</option><option value="reorder">句子排序</option><option value="correct">纠错题</option><option value="transform">句型转换</option><option value="translate">中译德</option><option value="mixed">本单元综合检测（每专题3题）</option></select><button id="grammarStart">开始训练</button></div><p id="grammarPracticeNote" class="muted" aria-live="polite"></p><div id="grammarExercises"></div><p id="grammarScore" role="status"></p><div class="grammar-options"><button id="grammarRetry" disabled>错题 / 待核对重练</button><button id="grammarReset">重新练习</button></div></section></main>
+<main class="panel grammar-main"><div id="grammarNumber" class="muted"></div><h1 id="grammarTitle"></h1><p id="grammarIntro"></p><p id="grammarSource" class="grammar-source"></p><section><h2>语法规则</h2><ul id="grammarRules"></ul></section><section><h2>变位与用法</h2><div id="grammarTable" class="grammar-table-wrap"></div></section><section id="grammarVisualSection" hidden><h2>图解与场景 · Grammatik im Bild</h2><div id="grammarVisuals"></div></section><section><h2>例句 · Beispiele</h2><div id="grammarExamples"></div><p id="grammarAudioStatus" role="status" class="muted"></p></section><section id="numberStudio" hidden aria-label="数字跟读专题">
+<h2>数字读法 · Zahlen hören und sprechen</h2>
+<p>先听、再模仿、最后听写。点击任意数字即可播放德语发音。</p>
+<div class="number-toolbar"><label for="numberRate">朗读语速</label><select id="numberRate"><option value="0.75">慢速</option><option value="0.95" selected>正常</option></select><label for="numberRepeat">跟读次数</label><select id="numberRepeat"><option value="1">1遍</option><option value="2" selected>2遍</option><option value="3">3遍</option></select><button id="numberStop" type="button">停止朗读</button></div>
+<p id="numberStatus" role="status" aria-live="polite"></p>
+<div class="number-box"><h3>01 · 基础数字与整十数</h3><div class="number-toolbar"><label for="numberRange">学习范围</label><select id="numberRange"><option value="basic">0–20</option><option value="tens">整十数 20–100</option><option value="compound">21–99</option><option value="large">百位与千位</option><option value="special">特殊变化</option></select><button id="numberPlayAll" type="button" class="primary">连续播放 / 跟读</button></div><div id="numberGrid" class="number-grid"></div><p class="number-hint">浅黄色卡片表示需要重点记忆的特殊形式。每次播放后留出跟读时间。</p></div>
+<div class="number-box"><h3>02 · 特殊变化速记</h3><div class="grammar-table-wrap"><table><thead><tr><th>数字</th><th>正确写法</th><th>记忆要点</th><th>发音</th></tr></thead><tbody id="numberSpecialBody"></tbody></table></div><p class="number-hint">单独读 1 用 eins；在 einundzwanzig、einhundert、eintausend 中用 ein。注意 ei 通常读作 /aɪ̯/，eu/äu 通常读作 /ɔʏ̯/；不要用英语拼读德语数字。</p></div>
+<div class="number-box"><h3>03 · 数字组合规律</h3><p>13–19 通常为个位 + zehn；21–99 的非整十数采用个位 + und + 十位，合写为一个词。</p><div class="number-parts"><span>vier</span> + <span>und</span> + <span>zwanzig</span> = <strong>vierundzwanzig</strong></div><button id="numberPlay24" type="button">朗读 24</button><div class="number-parts"><span>ein</span> + <span>hundert</span> + <span>fünfundzwanzig</span> = <strong>einhundertfünfundzwanzig</strong></div><button id="numberPlay125" type="button">朗读 125</button><p class="number-hint">百位、千位从高位读起，剩余的两位仍先读个位再读十位。</p></div>
+<div class="number-box"><h3>04 · 任意数字与号码朗读</h3><div class="number-toolbar"><label for="numberKind">读法</label><select id="numberKind"><option value="whole">完整数字（0–9999）</option><option value="digits">电话号码 / 邮编（逐位）</option></select></div><input id="numberInput" type="text" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="例如 238 或 01234"><div id="numberOutput" class="number-output" lang="de"></div><div class="number-toolbar"><button id="numberConvert" type="button" class="primary">显示并朗读</button><button id="numberRandom" type="button">随机示例</button></div><p class="number-hint">门牌号通常整体读；电话号码和邮编可逐位读，开头的零必须保留。</p></div>
+<div class="number-box"><h3>05 · 听写检测 · Zahlendiktat</h3><p>不看德语拼写，听到数字后填写阿拉伯数字。每轮10题，自动评分。</p><div class="number-toolbar"><label for="numberQuizRange">难度</label><select id="numberQuizRange"><option value="basic">0–20</option><option value="compound" selected>21–99</option><option value="large">100–9999</option><option value="digits">模拟电话 / 邮编</option></select><button id="numberQuizStart" type="button" class="primary">开始 / 新一轮</button><button id="numberQuizReplay" type="button" disabled>重听</button></div><p id="numberQuizProgress" class="number-hint">尚未开始</p><input id="numberQuizInput" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="输入听到的数字" disabled><div class="number-toolbar"><button id="numberQuizCheck" type="button" disabled>提交答案</button><button id="numberQuizNext" type="button" disabled>下一题</button><button id="numberQuizRetry" type="button" disabled>错题重练</button></div><p id="numberQuizFeedback" class="number-feedback" role="status"></p></div>
+</section><section id="grammarPractice"><h2>语法训练 · Übungen</h2><div class="grammar-training-controls"><label for="grammarType">训练方式</label><select id="grammarType"><option value="all">专题完整训练</option><option value="choice">选择题</option><option value="fill">动词 / 冠词填空</option><option value="reorder">句子排序</option><option value="correct">纠错题</option><option value="transform">句型转换</option><option value="translate">中译德</option><option value="mixed">本单元综合检测（每专题3题）</option></select><button id="grammarStart">开始训练</button></div><p id="grammarPracticeNote" class="muted" aria-live="polite"></p><div id="grammarExercises"></div><p id="grammarScore" role="status"></p><div class="grammar-options"><button id="grammarRetry" disabled>错题 / 待核对重练</button><button id="grammarReset">重新练习</button></div></section></main>
 </div></section>
 <style>
 #grammarApp .grammar-training-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#grammarApp .grammar-training-controls select{width:auto;max-width:100%;margin:0;flex:1}#grammarApp .grammar-question input{max-width:100%;margin:10px 0 4px}#grammarApp .grammar-answer-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#grammarApp .grammar-answer-line button{padding:6px 10px}#grammarApp .grammar-token-area{min-height:48px;border:1px dashed #93b5a1;border-radius:9px;padding:8px;margin:10px 0;display:flex;gap:6px;flex-wrap:wrap}#grammarApp .grammar-token-area button,#grammarApp .grammar-options button{white-space:normal;overflow-wrap:anywhere}#grammarApp .grammar-feedback{white-space:pre-wrap;overflow-wrap:anywhere}#grammarApp .grammar-mixed>.grammar-main section:not(#grammarPractice){display:none}#grammarApp .grammar-main.grammar-mixed>section:not(#grammarPractice){display:none}#grammarApp .grammar-kind{display:block;color:#547765;font-size:12px;margin-bottom:6px}#grammarApp .grammar-summary{font-size:14px;color:#426853;line-height:1.7}#grammarApp .grammar-training-controls button{white-space:nowrap}#grammarApp .grammar-unit{border:1px solid #dce7df;border-radius:12px;margin:0 0 10px;background:#fff;overflow:hidden}
@@ -83,6 +93,28 @@ button[aria-pressed="true"]{background:#e2f0e6;color:#18583f;border-color:#91baa
 #grammarApp .grammar-photo .grammar-visual-title{margin-bottom:3px}
 #grammarApp .grammar-visual-source{font-size:11px;color:#657d70;margin-top:8px;line-height:1.4}
 @media(max-width:440px){#grammarApp .grammar-photo{grid-template-columns:88px minmax(0,1fr);gap:10px}#grammarApp .grammar-visual{padding:12px}}
+#grammarApp #numberStudio[hidden]{display:none!important}
+#grammarApp .grammar-main.number-only>section:not(#numberStudio){display:none!important}
+#grammarApp .number-only #grammarSource{display:none}
+#grammarApp .number-subitem{margin-left:12px;width:calc(100% - 12px);border-left:3px solid #85ac91}
+#grammarApp .number-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+#grammarApp .number-toolbar select{width:auto;margin:0;max-width:100%}
+#grammarApp .number-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:8px;margin:12px 0}
+#grammarApp .number-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px;background:#f4f8f4;color:#254d3b;border:1px solid #dce8df;border-radius:10px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#grammarApp .number-tile strong{font-size:24px;line-height:1.15}
+#grammarApp .number-tile span{font-size:14px;margin-top:5px}
+#grammarApp .number-tile.number-special{border-color:#c8aa73;background:#fbf6ea}
+#grammarApp .number-tile.number-speaking{outline:2px solid #21684e;background:#e0eee3}
+#grammarApp .number-box{border:1px solid #dce7df;border-radius:12px;padding:15px;margin:14px 0;background:#f8faf8;min-width:0}
+#grammarApp .number-box h3{font-size:17px;margin:0 0 10px}
+#grammarApp .number-parts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+#grammarApp .number-parts span{padding:7px 10px;background:#e2efe4;border-radius:7px;color:#21684e;font-weight:700;overflow-wrap:anywhere}
+#grammarApp .number-output{font-size:19px;font-weight:700;overflow-wrap:anywhere;min-height:25px}
+#grammarApp #numberStatus{min-height:1.3em;font-size:13px;color:#476b57}
+#grammarApp #numberStudio input{max-width:100%;margin:5px 0}
+#grammarApp #numberStudio .number-hint{font-size:13px;color:#587267;line-height:1.6}
+#grammarApp #numberStudio .number-special-label{color:#805b22;font-size:11px}
+#grammarApp #numberStudio .number-feedback{font-size:14px;line-height:1.6;white-space:pre-wrap}
 #grammarApp[hidden]{display:none!important}#grammarApp h2{font-size:19px;margin:0 0 14px}#grammarApp .grammar-main h1{font-size:28px;margin:8px 0 12px}#grammarApp .grammar-main section{margin-top:26px;border-top:1px solid #e4ebe5;padding-top:20px}#grammarApp .grammar-main{min-width:0}#grammarApp .grammar-main li{margin:8px 0}#grammarApp .grammar-table-wrap{overflow-x:auto}#grammarApp table{width:100%;border-collapse:collapse;font-size:14px}#grammarApp th,#grammarApp td{text-align:left;padding:12px;border-bottom:1px solid #e1e9e4}#grammarApp th{background:#e9f2eb}#grammarApp .grammar-example{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid #edf1ee}#grammarApp .grammar-example strong{display:block;font-size:17px;margin-bottom:5px}#grammarApp .grammar-example span{font-size:14px;color:#637970}#grammarApp .grammar-example button{flex-shrink:0;font-size:13px}#grammarApp .grammar-question{background:#f6f9f6;border:1px solid #e0e9e2;border-radius:12px;margin:12px 0;padding:14px}#grammarApp .grammar-options{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#grammarApp .grammar-feedback{font-size:13px;margin-top:8px}#grammarApp .grammar-correct{background:#e0f0e4;border-color:#80b28b;color:#21553a}#grammarApp .grammar-wrong{background:#fce9e7;border-color:#d5a29e;color:#873a31}#grammarApp #grammarScore{font-weight:700}#grammarApp .grammar-source{font-size:12px;color:#6d857e}
 @media(max-width:760px){#grammarApp .grammar-layout{grid-template-columns:1fr;padding:0 12px;gap:12px}#grammarApp .grammar-main{padding:16px}#grammarApp .grammar-main h1{font-size:23px}}
 </style>
@@ -255,7 +287,7 @@ async function loadGrammar(btn){
  }catch(e){ui("grammarApp").hidden=true;ui("portal").hidden=false;say("语法暂不可用："+e.message)}
  finally{btn.disabled=false}
 }
-ui("grammarBack").onclick=()=>{if(window.speechSynthesis)window.speechSynthesis.cancel();ui("grammarApp").hidden=true;ui("portal").hidden=false;grammarRows=[];grammarCurrent=null;ui("grammarVisualSection").hidden=true;for(const id of ["grammarList","grammarRules","grammarTable","grammarExamples","grammarExercises","grammarVisuals"])ui(id).replaceChildren();for(const id of ["grammarNumber","grammarTitle","grammarIntro","grammarSource","grammarScore","grammarAudioStatus"])ui(id).textContent=""};
+ui("grammarBack").onclick=()=>{stopNumberAudio();ui("numberStudio").hidden=true;document.querySelector("#grammarApp .grammar-main").classList.remove("number-only");if(window.speechSynthesis)window.speechSynthesis.cancel();ui("grammarApp").hidden=true;ui("portal").hidden=false;grammarRows=[];grammarCurrent=null;ui("grammarVisualSection").hidden=true;for(const id of ["grammarList","grammarRules","grammarTable","grammarExamples","grammarExercises","grammarVisuals"])ui(id).replaceChildren();for(const id of ["grammarNumber","grammarTitle","grammarIntro","grammarSource","grammarScore","grammarAudioStatus"])ui(id).textContent=""};
 function grammarSpeak(text){
  const status=ui("grammarAudioStatus");if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent="当前浏览器不支持语音朗读。";return}
  const synth=window.speechSynthesis,voices=synth.getVoices().filter(v=>/^de(?:-|_|$)/i.test(v.lang||""));
@@ -281,8 +313,108 @@ function renderGrammarVisuals(content){
  }
  section.hidden=!wrap.childElementCount;
 }
-function renderGrammar(row){
- grammarCurrent=row;const c=row.content||{};if(window.speechSynthesis)window.speechSynthesis.cancel();ui("grammarAudioStatus").textContent="";
+const NUMBER_BASE=["null","eins","zwei","drei","vier","fünf","sechs","sieben","acht","neun","zehn","elf","zwölf","dreizehn","vierzehn","fünfzehn","sechzehn","siebzehn","achtzehn","neunzehn"];
+const NUMBER_TENS=["","","zwanzig","dreißig","vierzig","fünfzig","sechzig","siebzig","achtzig","neunzig"];
+function germanNumber(n){
+ if(!Number.isInteger(n)||n<0||n>9999)return "";
+ if(n<20)return NUMBER_BASE[n];
+ if(n<100){const t=NUMBER_TENS[Math.floor(n/10)],u=n%10;return u?(u===1?"ein":NUMBER_BASE[u])+"und"+t:t}
+ if(n<1000){const h=Math.floor(n/100),r=n%100;return(h===1?"ein":NUMBER_BASE[h])+"hundert"+(r?germanNumber(r):"")}
+ const t=Math.floor(n/1000),r=n%1000;return(t===1?"ein":NUMBER_BASE[t])+"tausend"+(r?germanNumber(r):"");
+}
+const NUMBER_SPECIAL=[[1,"eins","单独读 eins；合成词前用 ein"],[11,"elf","不是 einszehn"],[12,"zwölf","不是 zweizehn；注意 ö"],[16,"sechzehn","sechs 去掉末尾 s"],[17,"siebzehn","sieben 去掉 en"],[21,"einundzwanzig","个位在前，ein 不带 s"],[30,"dreißig","用 ßig，不是 dreizig"],[60,"sechzig","sechs 去掉末尾 s"],[70,"siebzig","sieben 去掉 en"]];
+const NUMBER_RANGES={basic:Array.from({length:21},(_,i)=>i),tens:[20,30,40,50,60,70,80,90,100],compound:Array.from({length:79},(_,i)=>i+21),large:[100,101,110,115,121,125,238,300,456,999,1000,1001,1234,2026,9999],special:NUMBER_SPECIAL.map(x=>x[0])};
+let numberEpoch=0,numberQuiz=null;
+function stopNumberAudio(clear=true){numberEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();for(const b of document.querySelectorAll("#numberGrid .number-speaking"))b.classList.remove("number-speaking");if(clear)ui("numberStatus").textContent=""}
+const numberWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function numberVoice(epoch){
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return null;
+ for(let i=0;i<12;i++){if(epoch!==numberEpoch)return null;const voices=window.speechSynthesis.getVoices().filter(v=>/^de(?:[-_]|$)/i.test(v.lang||""));const voice=voices.find(v=>/^de[-_]de$/i.test(v.lang)&&v.localService)||voices.find(v=>/^de[-_]de$/i.test(v.lang))||voices[0];if(voice)return voice;await numberWait(150)}
+ return null
+}
+function numberSpeakOnce(word,voice,rate,epoch){
+ return new Promise(resolve=>{if(epoch!==numberEpoch){resolve(false);return}
+ const u=new SpeechSynthesisUtterance(word);u.voice=voice;u.lang=voice.lang.replace(/_/g,"-");u.rate=rate;
+ let finished=false,timer;const finish=ok=>{if(finished)return;finished=true;clearTimeout(timer);resolve(ok)};
+ u.onend=()=>finish(true);u.onerror=()=>finish(false);timer=setTimeout(()=>{if(epoch===numberEpoch)window.speechSynthesis.cancel();finish(false)},20000);
+ try{window.speechSynthesis.speak(u)}catch(e){finish(false)}
+ })
+}
+async function playNumberSequence(items,masked=false,repeats=null){
+ stopNumberAudio();const epoch=numberEpoch,status=ui("numberStatus");
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent="当前浏览器不支持语音朗读，请换用支持德语语音的 Chrome 或 Edge。";return}
+ status.textContent="正在准备德语语音…";const voice=await numberVoice(epoch);
+ if(epoch!==numberEpoch)return;
+ if(!voice){status.textContent="未检测到德语语音（Deutsch / de-DE）。请在系统中安装德语语音后刷新网页；不会使用英语替代。";return}
+ const repeat=repeats??Number(ui("numberRepeat").value),rate=Number(ui("numberRate").value);
+ for(const [i,item] of items.entries()){
+  if(epoch!==numberEpoch)return;
+  for(const b of document.querySelectorAll("#numberGrid .number-tile"))b.classList.toggle("number-speaking",!masked&&b.dataset.number===String(item.n));
+  for(let j=0;j<repeat;j++){
+   if(epoch!==numberEpoch)return;
+   status.textContent=masked?"正在播放听写音频…":"德语朗读 "+(i+1)+"/"+items.length+" · 第 "+(j+1)+" 遍："+item.word;
+   const ok=await numberSpeakOnce(item.word,voice,rate,epoch);
+   if(epoch!==numberEpoch)return;
+   if(!ok){stopNumberAudio(false);status.textContent="德语语音播放失败，请检查系统德语语音或换用 Edge / Chrome。";return}
+   if(j+1<repeat||i+1<items.length)await numberWait(masked?550:1800);
+  }
+ }
+ if(epoch===numberEpoch){for(const b of document.querySelectorAll("#numberGrid .number-speaking"))b.classList.remove("number-speaking");status.textContent=masked?"播放完成，可以填写答案。":"本轮朗读完成。"}
+}
+function renderNumberGrid(){
+ stopNumberAudio();const values=NUMBER_RANGES[ui("numberRange").value],grid=ui("numberGrid");grid.replaceChildren();
+ for(const n of values){const special=NUMBER_SPECIAL.some(x=>x[0]===n),word=germanNumber(n),b=grammarNode("button",undefined,"number-tile"+(special?" number-special":""));b.type="button";b.dataset.number=String(n);b.setAttribute("aria-label","朗读 "+n+" "+word);const de=grammarNode("span",word);de.lang="de";b.append(grammarNode("strong",String(n)),de,grammarNode("span",special?"特殊形式 · 朗读":"朗读",special?"number-special-label":"number-hint"));b.onclick=()=>playNumberSequence([{n,word}]);grid.append(b)}
+}
+function numberConvert(){
+ const kind=ui("numberKind").value,raw=ui("numberInput").value.trim(),out=ui("numberOutput");
+ if(kind==="whole"&&!/^\d{1,4}$/.test(raw)){out.textContent="请输入 0–9999 的整数。";return}
+ const digits=raw.replace(/[\s-]/g,"");
+ if(kind==="digits"&&!/^\d{1,20}$/.test(digits)){out.textContent="请输入 1–20 位数字，可包含空格或连字符。";return}
+ const word=kind==="whole"?germanNumber(Number(raw)):[...digits].map(d=>NUMBER_BASE[Number(d)]).join(" ");
+ out.textContent=word;playNumberSequence([{n:kind==="whole"?Number(raw):digits,word}])
+}
+function numberQuizNew(retry=null){
+ const mode=ui("numberQuizRange").value,items=[];
+ if(retry)items.push(...retry);
+ else{const seen=new Set();while(items.length<10){let answer;if(mode==="digits")answer=(items.length%2===0?"0":"")+Array.from({length:items.length%2===0?4:6},()=>Math.floor(Math.random()*10)).join("");else{const min=mode==="basic"?0:mode==="compound"?21:100,max=mode==="basic"?20:mode==="compound"?99:9999;answer=String(min+Math.floor(Math.random()*(max-min+1)))}if(seen.has(answer))continue;seen.add(answer);items.push({answer,word:mode==="digits"?[...answer].map(x=>NUMBER_BASE[Number(x)]).join(" "):germanNumber(Number(answer))})}}
+ numberQuiz={items,index:0,correct:0,missed:[],answered:false};numberQuizShow()
+}
+function numberQuizShow(){
+ const q=numberQuiz;ui("numberQuizProgress").textContent="第 "+(q.index+1)+" / "+q.items.length+" 题 · 已答对 "+q.correct+" 题";ui("numberQuizInput").value="";ui("numberQuizInput").disabled=false;ui("numberQuizCheck").disabled=false;ui("numberQuizReplay").disabled=false;ui("numberQuizNext").disabled=true;ui("numberQuizRetry").disabled=true;ui("numberQuizFeedback").textContent="";q.answered=false;playNumberSequence([{word:q.items[q.index].word}],true,1)
+}
+function numberQuizCheck(){
+ const q=numberQuiz;if(!q||q.answered)return;
+ const raw=ui("numberQuizInput").value.trim().replace(/[\s-]/g,"");if(!/^\d+$/.test(raw)){ui("numberQuizFeedback").textContent="请输入阿拉伯数字。";return}
+ stopNumberAudio();q.answered=true;const item=q.items[q.index],ok=raw===item.answer;if(ok)q.correct++;else q.missed.push(item);
+ ui("numberQuizInput").disabled=true;ui("numberQuizCheck").disabled=true;ui("numberQuizFeedback").textContent=(ok?"回答正确！":"正确答案："+item.answer)+" · "+item.word;
+ ui("numberQuizProgress").textContent="已答 "+(q.index+1)+" / "+q.items.length+" · 答对 "+q.correct+" 题";
+ if(q.index+1===q.items.length){ui("numberQuizFeedback").textContent+="\n本轮完成："+q.correct+" / "+q.items.length+" 题。";ui("numberQuizRetry").disabled=!q.missed.length;ui("numberQuizNext").disabled=true}
+ else ui("numberQuizNext").disabled=false;
+}
+function initNumberStudio(){
+ ui("numberRange").value="basic";renderNumberGrid();ui("numberInput").value="";ui("numberOutput").textContent="";
+ const body=ui("numberSpecialBody");body.replaceChildren();
+ for(const [n,word,note] of NUMBER_SPECIAL){const row=grammarNode("tr");for(const x of [String(n),word,note])row.append(grammarNode("td",x));const cell=grammarNode("td"),b=grammarNode("button","朗读");b.type="button";b.onclick=()=>playNumberSequence([{n,word}]);cell.append(b);row.append(cell);body.append(row)}
+ numberQuiz=null;ui("numberQuizProgress").textContent="尚未开始";ui("numberQuizFeedback").textContent="";ui("numberQuizInput").value="";
+ for(const id of ["numberQuizInput","numberQuizReplay","numberQuizCheck","numberQuizNext","numberQuizRetry"])ui(id).disabled=true;
+}
+ui("numberRange").onchange=renderNumberGrid;
+ui("numberPlayAll").onclick=()=>playNumberSequence(NUMBER_RANGES[ui("numberRange").value].map(n=>({n,word:germanNumber(n)})));
+ui("numberStop").onclick=()=>{stopNumberAudio();ui("numberStatus").textContent="已停止。"};
+ui("numberPlay24").onclick=()=>playNumberSequence([{n:24,word:germanNumber(24)}]);
+ui("numberPlay125").onclick=()=>playNumberSequence([{n:125,word:germanNumber(125)}]);
+ui("numberConvert").onclick=numberConvert;
+ui("numberInput").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();numberConvert()}};
+ui("numberKind").onchange=()=>{stopNumberAudio();ui("numberOutput").textContent="";ui("numberInput").value=""};
+ui("numberRandom").onclick=()=>{ui("numberInput").value=ui("numberKind").value==="digits"?"0"+Array.from({length:4},()=>Math.floor(Math.random()*10)).join(""):String(Math.floor(Math.random()*10000));numberConvert()};
+ui("numberQuizStart").onclick=()=>numberQuizNew();
+ui("numberQuizReplay").onclick=()=>{if(numberQuiz)playNumberSequence([{word:numberQuiz.items[numberQuiz.index].word}],true,1)};
+ui("numberQuizCheck").onclick=numberQuizCheck;
+ui("numberQuizInput").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();numberQuizCheck()}};
+ui("numberQuizNext").onclick=()=>{if(numberQuiz&&numberQuiz.answered&&numberQuiz.index+1<numberQuiz.items.length){numberQuiz.index++;numberQuizShow()}};
+ui("numberQuizRetry").onclick=()=>{if(numberQuiz?.missed.length)numberQuizNew([...numberQuiz.missed])};
+function renderGrammar(row,numbersOnly=false){
+ stopNumberAudio();grammarCurrent=row;const c=row.content||{};numbersOnly=Boolean(numbersOnly&&row.id==="A1-G11"&&Number(c.unit_no)===2);ui("numberStudio").hidden=!numbersOnly;document.querySelector("#grammarApp .grammar-main").classList.toggle("number-only",numbersOnly);if(window.speechSynthesis)window.speechSynthesis.cancel();ui("grammarAudioStatus").textContent="";
  const list=ui("grammarList");
  const expanded=new Set([...list.querySelectorAll("details[open]")].map(d=>d.dataset.unit));
  const currentUnit=Number(c.unit_no)||0;expanded.add(String(currentUnit));
@@ -294,10 +426,10 @@ function renderGrammar(row){
   const title=rows.find(r=>r.content?.unit_title)?.content.unit_title||"";
   const summary=grammarNode("summary",undefined,"grammar-unit-heading");
   const label=grammarNode("span",unit?"Lektion "+unit+" 语法"+(title?" · "+title:""):"其他语法专题");
-  const count=grammarNode("span",rows.length+" 个专题","grammar-unit-count");
+  const count=grammarNode("span",(rows.length+(rows.some(r=>r.id==="A1-G11"&&Number(r.content?.unit_no)===2)?1:0))+" 个专题","grammar-unit-count");
   summary.append(label,count);group.append(summary);
   const body=grammarNode("div",undefined,"grammar-unit-body");
-  for(const r of rows){const b=grammarNode("button",undefined,"item"+(r.id===row.id?" active":""));b.type="button";if(r.id===row.id)b.setAttribute("aria-current","true");const text=grammarNode("div",String(r.sort_order).padStart(2,"0")+" · "+r.title_zh);text.append(grammarNode("span",r.title_de,"item-meta"));b.append(text);b.onclick=()=>renderGrammar(r);body.append(b)}
+  for(const r of rows){const b=grammarNode("button",undefined,"item"+(r.id===row.id&&!numbersOnly?" active":""));b.type="button";if(r.id===row.id&&!numbersOnly)b.setAttribute("aria-current","true");const text=grammarNode("div",String(r.sort_order).padStart(2,"0")+" · "+r.title_zh);text.append(grammarNode("span",r.title_de,"item-meta"));b.append(text);b.onclick=()=>renderGrammar(r);body.append(b);if(r.id==="A1-G11"&&Number(r.content?.unit_no)===2){const nb=grammarNode("button",undefined,"item number-subitem"+(numbersOnly?" active":""));nb.type="button";if(numbersOnly)nb.setAttribute("aria-current","true");const label=grammarNode("div","数字专题 · 听读训练");label.append(grammarNode("span","Zahlen hören und sprechen","item-meta"));nb.append(label);nb.onclick=()=>renderGrammar(r,true);body.append(nb)}}
   group.append(body);list.append(group)
  }
  ui("grammarNumber").textContent=(c.unit_no?"Lektion "+c.unit_no+" · ":"Grammatik · ")+row.title_de+(row.published?"":" · 未发布");
@@ -307,6 +439,7 @@ function renderGrammar(row){
  const table=grammarNode("table");const thead=grammarNode("thead"),tr=grammarNode("tr");for(const h of c.table?.headers||[])tr.append(grammarNode("th",h));thead.append(tr);table.append(thead);const body=grammarNode("tbody");for(const r of c.table?.rows||[]){const rr=grammarNode("tr");for(const x of r)rr.append(grammarNode("td",x));body.append(rr)}table.append(body);ui("grammarTable").replaceChildren(table);
  const examples=ui("grammarExamples");examples.replaceChildren();for(const e of c.examples||[]){const item=grammarNode("div",undefined,"grammar-example"),words=grammarNode("div"),de=grammarNode("strong",e.de);de.lang="de";words.append(de,grammarNode("span",e.zh));const b=grammarNode("button","朗读");b.onclick=()=>grammarSpeak(e.de);item.append(words,b);examples.append(item)}
  renderGrammarExercises(row);
+ if(numbersOnly){ui("grammarNumber").textContent="Lektion 2 · Zahlen hören und sprechen";ui("grammarTitle").textContent="数字专题 · 发音与听写";ui("grammarIntro").textContent="从 0–20 的基础数字到两位数、百位数、千位数和电话号码，练习德语数字的准确读法。";initNumberStudio()}
 }
 const GRAMMAR_TYPES={choice:"选择题",fill:"填空题",reorder:"句子排序",correct:"纠错题",transform:"句型转换",translate:"中译德"};
 function grammarShuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}

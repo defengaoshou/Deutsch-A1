@@ -356,7 +356,7 @@ function wstSavePractice(params,target){
  send()
 }
 function wstClearSync(target){const n=ui(target)?.nextElementSibling;if(n?.classList.contains("wst-sync-note"))n.remove()}
-function logout(){session=null;identity=null;location.reload()}
+function logout(){germanAudioStop();germanAudioMemory.clear();session=null;identity=null;location.reload()}
 ui("portalLogout").onclick=logout;ui("returnPortal").onclick=logout;
 ui("loginForm").onsubmit=async e=>{
  e.preventDefault();ui("loginSubmit").disabled=true;say("正在登录…");
@@ -393,11 +393,8 @@ async function loadGrammar(btn){
 }
 ui("grammarBack").onclick=()=>{stopNumberAudio();ui("numberStudio").hidden=true;document.querySelector("#grammarApp .grammar-main").classList.remove("number-only");if(window.speechSynthesis)window.speechSynthesis.cancel();ui("grammarApp").hidden=true;ui("portal").hidden=false;grammarRows=[];grammarCurrent=null;ui("grammarVisualSection").hidden=true;for(const id of ["grammarList","grammarRules","grammarTable","grammarExamples","grammarExercises","grammarVisuals"])ui(id).replaceChildren();for(const id of ["grammarNumber","grammarTitle","grammarIntro","grammarSource","grammarScore","grammarAudioStatus"])ui(id).textContent=""};
 function grammarSpeak(text){
- const status=ui("grammarAudioStatus");if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent="当前浏览器不支持语音朗读。";return}
- const synth=window.speechSynthesis,voices=synth.getVoices().filter(v=>/^de(?:-|_|$)/i.test(v.lang||""));
- const voice=voices.find(v=>/^de[-_]de$/i.test(v.lang)&&v.localService)||voices.find(v=>/^de[-_]de$/i.test(v.lang))||voices[0];
- if(!voice){status.textContent="未检测到德语语音，请安装德语语音或稍后重试。";return}
- synth.cancel();status.textContent="";const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang.replace(/_/g,"-");u.rate=.9;u.onerror=e=>{if(!["canceled","interrupted"].includes(e.error))status.textContent="德语语音播放失败。"};synth.speak(u)
+ const status=ui("grammarAudioStatus");status.textContent="";
+ germanAudioPlay(text,.9,message=>{status.textContent=message})
 }
 function renderGrammarVisuals(content){
  const section=ui("grammarVisualSection"),wrap=ui("grammarVisuals");wrap.replaceChildren();section.hidden=true;
@@ -429,27 +426,14 @@ function germanNumber(n){
 const NUMBER_SPECIAL=[[1,"eins","单独读 eins；合成词前用 ein"],[11,"elf","不是 einszehn"],[12,"zwölf","不是 zweizehn；注意 ö"],[16,"sechzehn","sechs 去掉末尾 s"],[17,"siebzehn","sieben 去掉 en"],[21,"einundzwanzig","个位在前，ein 不带 s"],[30,"dreißig","用 ßig，不是 dreizig"],[60,"sechzig","sechs 去掉末尾 s"],[70,"siebzig","sieben 去掉 en"]];
 const NUMBER_RANGES={basic:[...Array.from({length:21},(_,i)=>i),30,40,50,60,70,80,90,100,101,110,200,300,1000],tens:[20,30,40,50,60,70,80,90,100],compound:Array.from({length:79},(_,i)=>i+21),large:[100,101,110,115,121,125,238,300,456,999,1000,1001,1234,2026,9999],special:NUMBER_SPECIAL.map(x=>x[0])};
 let numberEpoch=0,numberQuiz=null;
-function stopNumberAudio(clear=true){numberEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();for(const b of document.querySelectorAll("#numberGrid .number-speaking"))b.classList.remove("number-speaking");if(clear)ui("numberStatus").textContent=""}
+function stopNumberAudio(clear=true){numberEpoch++;germanAudioStop();for(const b of document.querySelectorAll("#numberGrid .number-speaking"))b.classList.remove("number-speaking");if(clear)ui("numberStatus").textContent=""}
 const numberWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function numberVoice(epoch){
- if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return null;
- for(let i=0;i<12;i++){if(epoch!==numberEpoch)return null;const voices=window.speechSynthesis.getVoices().filter(v=>/^de(?:[-_]|$)/i.test(v.lang||""));const voice=voices.find(v=>/^de[-_]de$/i.test(v.lang)&&v.localService)||voices.find(v=>/^de[-_]de$/i.test(v.lang))||voices[0];if(voice)return voice;await numberWait(150)}
- return null
-}
-function numberSpeakOnce(word,voice,rate,epoch){
- return new Promise(resolve=>{if(epoch!==numberEpoch){resolve(false);return}
- const u=new SpeechSynthesisUtterance(word);u.voice=voice;u.lang=voice.lang.replace(/_/g,"-");u.rate=rate;
- let finished=false,timer;const finish=ok=>{if(finished)return;finished=true;clearTimeout(timer);resolve(ok)};
- u.onend=()=>finish(true);u.onerror=()=>finish(false);timer=setTimeout(()=>{if(epoch===numberEpoch)window.speechSynthesis.cancel();finish(false)},20000);
- try{window.speechSynthesis.speak(u)}catch(e){finish(false)}
- })
+function numberSpeakOnce(word,rate,epoch){
+ if(epoch!==numberEpoch)return Promise.resolve(false);
+ return germanAudioPlay(word,rate,message=>{if(epoch===numberEpoch&&message)ui("numberStatus").textContent=message});
 }
 async function playNumberSequence(items,masked=false,repeats=null){
  stopNumberAudio();const epoch=numberEpoch,status=ui("numberStatus");
- if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent="当前浏览器不支持语音朗读，请换用支持德语语音的 Chrome 或 Edge。";return}
- status.textContent="正在准备德语语音…";const voice=await numberVoice(epoch);
- if(epoch!==numberEpoch)return;
- if(!voice){status.textContent="未检测到德语语音（Deutsch / de-DE）。请在系统中安装德语语音后刷新网页；不会使用英语替代。";return}
  const repeat=repeats??Number(ui("numberRepeat").value),rate=Number(ui("numberRate").value);
  for(const [i,item] of items.entries()){
   if(epoch!==numberEpoch)return;
@@ -457,9 +441,9 @@ async function playNumberSequence(items,masked=false,repeats=null){
   for(let j=0;j<repeat;j++){
    if(epoch!==numberEpoch)return;
    status.textContent=masked?"正在播放听写音频…":"德语朗读 "+(i+1)+"/"+items.length+" · 第 "+(j+1)+" 遍："+item.word;
-   const ok=await numberSpeakOnce(item.word,voice,rate,epoch);
+   const ok=await numberSpeakOnce(item.word,rate,epoch);
    if(epoch!==numberEpoch)return;
-   if(!ok){stopNumberAudio(false);status.textContent="德语语音播放失败，请检查系统德语语音或换用 Edge / Chrome。";return}
+   if(!ok){stopNumberAudio(false);if(!status.textContent||status.textContent.startsWith("正在播放")||status.textContent.startsWith("德语朗读"))status.textContent="德语音频播放未完成，请再次点击朗读。";return}
    if(j+1<repeat||i+1<items.length)await numberWait(masked?550:1800);
   }
  }
@@ -672,7 +656,96 @@ const AUTO_KEY='wortstudio_auto_read_v1';
 let autoRead={study:true,quiz:true};try{const v=JSON.parse(localStorage.getItem(AUTO_KEY)||'{}');for(const k of ['study','quiz'])if(typeof v?.[k]==='boolean')autoRead[k]=v[k]}catch(e){}
 let lastStudyKey=null, studyReady=false;
 let speechRequest=0;
-function stopSpeech(){speechRequest++;if(window.speechSynthesis)speechSynthesis.cancel()}
+// Shared German MP3 player. Cloud pronunciation does not use device TTS.
+let germanAudioContext=null,germanAudioToken=0,germanAudioController=null,germanAudioStopPlayback=null,germanAudioUnavailableUntil=0;
+const germanAudioMemory=new Map();
+function germanAudioUnlock(){
+ try{const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;
+ if(!germanAudioContext)germanAudioContext=new Context();
+ if(germanAudioContext.state==="suspended"||germanAudioContext.state==="interrupted")germanAudioContext.resume().catch(()=>{});
+ }catch{}
+}
+document.addEventListener("pointerdown",germanAudioUnlock,{capture:true,passive:true});
+document.addEventListener("keydown",germanAudioUnlock,{capture:true});
+function germanAudioStop(){
+ germanAudioToken++;
+ germanAudioController?.abort();germanAudioController=null;
+ if(germanAudioStopPlayback){const stop=germanAudioStopPlayback;germanAudioStopPlayback=null;stop()}
+ if(window.speechSynthesis)window.speechSynthesis.cancel();
+}
+function germanAudioLevel(){
+ return !ui("grammarApp").hidden?"A1":String(level||"A1")
+}
+async function germanLocalFallback(text,rate,token,notify){
+ const synth=window.speechSynthesis;
+ if(!synth||!window.SpeechSynthesisUtterance){notify("在线德语音频尚未就绪，请联系老师。");return false}
+ let voice=null;
+ for(let i=0;i<8&&token===germanAudioToken;i++){voice=chooseGermanVoice(synth.getVoices());if(voice)break;await new Promise(r=>setTimeout(r,150))}
+ if(token!==germanAudioToken)return false;
+ if(!voice){notify("在线德语音频尚未就绪，请联系老师；不会使用英语发音。");return false}
+ notify("在线语音暂不可用，暂用设备德语语音。");
+ return new Promise(resolve=>{
+  let done=false,timer;
+  const finish=ok=>{if(done)return;done=true;clearTimeout(timer);if(germanAudioStopPlayback===cancel)germanAudioStopPlayback=null;resolve(ok)};
+  const cancel=()=>{finish(false);synth.cancel()};
+  germanAudioStopPlayback=cancel;
+  const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang.replace(/_/g,"-");u.rate=rate;
+  u.onend=()=>finish(true);u.onerror=()=>finish(false);
+  timer=setTimeout(cancel,30000);
+  try{synth.speak(u)}catch{finish(false)}
+ })
+}
+async function germanAudioPlay(raw,rate=1,notify=()=>{}){
+ const text=String(raw||"").normalize("NFC").trim().replace(/\s+/g," ");
+ if(!text)return false;
+ germanAudioStop();const token=germanAudioToken;germanAudioUnlock();
+ const controller=new AbortController();germanAudioController=controller;
+ const cacheKey=germanAudioLevel()+"|"+text;
+ let timeout;
+ try{
+  let buffer=germanAudioMemory.get(cacheKey);
+  if(!buffer){
+   if(Date.now()<germanAudioUnavailableUntil)return await germanLocalFallback(text,rate,token,notify);
+   if(!session?.access_token){notify("请先登录。");return false}
+   timeout=setTimeout(()=>controller.abort(),23000);
+   const res=await fetch(PROJECT+"/functions/v1/german-tts",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({text,level:germanAudioLevel()}),signal:controller.signal});
+   if(token!==germanAudioToken)return false;
+   if(!res.ok){
+    if(res.status===404||res.status===503){germanAudioUnavailableUntil=Date.now()+60000;return await germanLocalFallback(text,rate,token,notify)}
+    if(res.status===429){notify("德语语音生成额度暂时用完，请稍后重试。");return false}
+    if(res.status===401||res.status===403){notify("请确认登录状态及课程权限。");return false}
+    notify("在线德语音频暂不可用，请重试。");return false
+   }
+   if(!/^audio\/mpeg/i.test(res.headers.get("Content-Type")||""))throw Error("invalid audio response");
+   const bytes=await res.arrayBuffer();if(token!==germanAudioToken)return false;
+   const ctx=germanAudioContext;if(!ctx)throw Error("audio context unavailable");
+   buffer=await ctx.decodeAudioData(bytes);
+   if(token!==germanAudioToken)return false;
+   germanAudioMemory.set(cacheKey,buffer);
+   if(germanAudioMemory.size>60)germanAudioMemory.delete(germanAudioMemory.keys().next().value)
+  }
+  if(token!==germanAudioToken)return false;
+  clearTimeout(timeout);
+  const ctx=germanAudioContext;
+  if(!ctx)throw Error("audio context unavailable");
+  if(ctx.state!=="running"){await ctx.resume();if(token!==germanAudioToken)return false}
+  if(ctx.state!=="running"){notify("请点击朗读按钮以启用声音。");return false}
+  notify("");
+  return await new Promise(resolve=>{
+   const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=Math.max(.65,Math.min(1.3,Number(rate)||1));source.connect(ctx.destination);
+   let finished=false;
+   const finish=ok=>{if(finished)return;finished=true;source.onended=null;try{source.disconnect()}catch{}if(germanAudioStopPlayback===cancel)germanAudioStopPlayback=null;resolve(ok)};
+   const cancel=()=>{finish(false);try{source.stop()}catch{}};
+   germanAudioStopPlayback=cancel;source.onended=()=>finish(true);
+   try{source.start()}catch{finish(false)}
+  });
+ }catch(e){
+  if(token!==germanAudioToken)return false;
+  notify(controller.signal.aborted?"音频加载超时，请再次点击朗读。":"在线德语音频播放失败，请再次点击朗读。");return false
+ }finally{clearTimeout(timeout);if(germanAudioController===controller)germanAudioController=null}
+}
+
+function stopSpeech(){speechRequest++;germanAudioStop()}
 function autoButtons(){for(const [id,k] of [['studyAuto','study'],['quizAuto','quiz']]){el(id).textContent='自动朗读：'+(autoRead[k]?'开':'关');el(id).setAttribute('aria-pressed',String(autoRead[k]))}}
 function setAuto(k){autoRead[k]=!autoRead[k];try{localStorage.setItem(AUTO_KEY,JSON.stringify(autoRead))}catch(e){};autoButtons();stopSpeech();if(!autoRead[k])return;if(k==='study')speak(currentWord()?.w,1,true);else if(quiz.active){const q=quiz.questions[quiz.i];if(q&&(q.type==='decn'||quiz.answered))speak(q.w.w,1,true)}}
 function autoStudy(w,force=false){const key=w?wordKey(w):null;const changed=key!==lastStudyKey;lastStudyKey=key;if(changed)stopSpeech();if(studyReady&&autoRead.study&&w&&(changed||force)&&!el('quizDialog').open)speak(w.w,1,true)}
@@ -816,39 +889,8 @@ function chooseGermanVoice(voices){
   return de.find(v=>normalize(v)==='de-de'&&v.localService)||de.find(v=>normalize(v)==='de-de')||de[0]||null;
 }
 function speak(text, rate=1, silent=false){
-  if(!text)return;
-  stopSpeech();
-  const request=speechRequest;
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){
-    voiceStatus('当前浏览器不支持语音朗读，请使用支持德语语音的 Chrome 或 Edge。');return;
-  }
-  const synth=window.speechSynthesis;
-  function trySpeak(){
-    if(request!==speechRequest)return true;
-    const voice=chooseGermanVoice(synth.getVoices());
-    if(!voice)return false;
-    voiceStatus('');
-    const u=new SpeechSynthesisUtterance(text);
-    u.voice=voice;
-    u.lang=voice.lang.replace(/_/g,'-');
-    u.rate=rate;
-    u.onerror=e=>{if(request===speechRequest&&!['canceled','interrupted'].includes(e.error)){voiceStatus('德语语音播放失败，请确认系统已安装德语语音，或换用 Edge / Chrome。')}};
-    synth.speak(u);
-    return true;
-  }
-  if(trySpeak())return;
-  voiceStatus('正在加载德语语音…');
-  let done=false,timer;
-  const cleanup=()=>{done=true;clearTimeout(timer);synth.removeEventListener('voiceschanged',changed)};
-  function changed(){if(!done&&trySpeak())cleanup()}
-  synth.addEventListener('voiceschanged',changed);
-  timer=setTimeout(()=>{
-    if(done)return;
-    cleanup();
-    if(request!==speechRequest)return;
-    if(!trySpeak())voiceStatus('未检测到德语语音（Deutsch / de-DE）。请在系统中安装德语语音后刷新网页；已禁止使用英语代替。');
-  },1600);
-  changed();
+ if(!text)return;stopSpeech();const request=speechRequest;
+ voiceStatus("");germanAudioPlay(text,rate,message=>{if(request===speechRequest)voiceStatus(message)})
 }
 
 el('lessonFilter').onchange=()=>applyFilters(true);

@@ -44,11 +44,43 @@ button[aria-pressed="true"]{background:#e2f0e6;color:#18583f;border-color:#91baa
 <small>DEUTSCH / WORTSTUDIO</small><h1>德语单词学习室 · 登录测试版</h1>
 <form id="loginForm"><label for="loginEmail">邮箱</label><input id="loginEmail" type="email" autocomplete="username" required><label for="loginPass">密码</label><input id="loginPass" type="password" autocomplete="current-password" required><button id="loginSubmit" class="primary" type="submit">登录</button></form>
 <section id="coursePortal" hidden><p id="loginAccount"></p><h2>我的课程</h2><div id="courseButtons" class="controls"></div><button id="portalLogout">退出登录</button></section>
-<section id="adminPortal" hidden><hr><h2>教师 · 课程授权</h2><label for="studentSelect">学生账号</label><select id="studentSelect"></select><div id="enrollmentControls"></div><button id="saveEnroll" class="primary">保存课程授权</button><p id="adminMsg" role="status"></p></section>
+<section id="wstStudentBox" hidden><h3>每日学习打卡</h3><p id="wstAttendance" class="wst-attendance" role="status">正在读取打卡记录…</p><button id="wstCheckHome" class="primary wst-check-btn" type="button">今日打卡</button><p class="wst-sync-note">北京时间每日一次；打卡与实际练习成绩分别记录。</p></section><section id="adminPortal" hidden><hr><h2>教师 · 课程授权</h2><button id="wstOpenTeacher" class="primary" type="button">学生学习管理 / 打卡统计</button><label for="studentSelect">学生账号</label><select id="studentSelect"></select><div id="enrollmentControls"></div><button id="saveEnroll" class="primary">保存课程授权</button><p id="adminMsg" role="status"></p></section>
 <p id="portalMsg" role="status" style="white-space:pre-wrap"></p>
 </section><style>#portal [hidden],#studyApp[hidden],#portal[hidden]{display:none!important}#enrollmentControls label{display:flex;align-items:center;gap:8px;padding:8px 0}#enrollmentControls input[type=checkbox]{width:auto;margin:0}#portal h2{font-size:20px}#portal button{margin:4px}#portal label{display:block;margin:8px 0 2px}</style>
-<section id="grammarApp" hidden aria-label="A1 语法学习">
-<header><div><small>DEUTSCH / A1 / GRAMMATIK</small><h1>A1 · 语法学习室</h1></div><button id="grammarBack">返回课程</button></header>
+<style>
+#wstTeacher[hidden],#wstStudentBox[hidden],.wst-check-btn[hidden]{display:none!important}
+#wstStudentBox{margin:18px 0;padding:15px;border:1px solid #dce7df;border-radius:14px;background:#f3f8f3;color:#214d3b}
+#wstStudentBox h3{margin:0 0 9px;font-size:17px}
+#wstStudentBox .wst-attendance{margin:8px 0;font-size:14px;line-height:1.5}
+#wstStudentBox button{margin-top:7px}
+#wstTeacher{min-height:100vh;background:#f1f5f2;color:#1e4235;padding-bottom:30px}
+#wstTeacher .wst-wrap{max-width:1320px;margin:auto;padding:24px}
+#wstTeacher .wst-panel{background:white;border:1px solid #dce7df;border-radius:16px;padding:18px;margin:0 0 18px;min-width:0}
+#wstTeacher h2{font-size:20px;margin:0 0 14px}
+#wstTeacher h3{font-size:16px;margin:19px 0 9px}
+#wstTeacher .wst-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;margin:12px 0}
+#wstTeacher .wst-metric{padding:13px;background:#f1f6f2;border-radius:10px;display:flex;flex-direction:column;gap:5px}
+#wstTeacher .wst-metric strong{font-size:26px;color:#21684e}
+#wstTeacher .wst-scroll{overflow-x:auto}
+#wstTeacher table{width:100%;border-collapse:collapse;font-size:13px;min-width:600px}
+#wstTeacher th,#wstTeacher td{padding:10px;text-align:left;border-bottom:1px solid #e1eae3;vertical-align:middle}
+#wstTeacher th{background:#eef4ef;white-space:nowrap}
+#wstTeacher td{overflow-wrap:anywhere}
+#wstTeacher .wst-selected{background:#e6f1e8}
+#wstTeacher .wst-yes{color:#21684e;font-weight:700}
+#wstTeacher .wst-no{color:#8a6a38}
+#wstTeacher .wst-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#wstTeacher .wst-toolbar input,#wstTeacher .wst-toolbar select{width:auto;max-width:100%;flex:1;margin:0}
+#wstTeacher .wst-days{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+#wstTeacher .wst-day{border:1px solid #dae7de;border-radius:6px;background:#f1f4f1;text-align:center;padding:8px 2px;font-size:12px;color:#64796c}
+#wstTeacher .wst-day.done{background:#21684e;color:white;border-color:#21684e}
+#wstTeacher .wst-bar{background:#e8eee9;height:7px;border-radius:8px;overflow:hidden;min-width:60px;margin-top:4px}
+#wstTeacher .wst-bar span{display:block;background:#21684e;height:100%}
+#wstTeacher .wst-note{color:#60766a;font-size:13px;line-height:1.5}
+.wst-sync-note{font-size:13px;color:#537665;line-height:1.5;margin-top:6px}
+@media(max-width:640px){#wstTeacher .wst-wrap{padding:12px}#wstTeacher .wst-panel{padding:12px}#wstTeacher .wst-days{grid-template-columns:repeat(5,minmax(0,1fr))}}
+</style><section id="wstTeacher" hidden aria-label="教师学习管理"><header><div><small>DEUTSCH / LERNFORTSCHRITT</small><h1>教师 · 学习管理</h1></div><button id="wstTeacherBack" type="button">返回课程</button></header><div class="wst-wrap"><div class="wst-panel"><h2>学生学习总览</h2><div class="wst-toolbar"><input id="wstStudentSearch" placeholder="搜索姓名或邮箱" autocomplete="off"><select id="wstStudentFilter"><option value="all">全部学生</option><option value="yes">今日已打卡</option><option value="no">今日未打卡</option></select><button id="wstRefresh" type="button" class="primary">刷新数据</button></div><div id="wstOverviewMetrics" class="wst-grid"></div><p id="wstTeacherStatus" class="wst-note" role="status"></p><div id="wstOverviewTable" class="wst-scroll"></div></div><div id="wstDetail" class="wst-panel" hidden><h2 id="wstDetailTitle">学生详情</h2><p id="wstDetailStatus" class="wst-note" role="status"></p><div id="wstDetailBody"></div></div><p class="wst-note">打卡按北京时间统计。词汇掌握为学生自我标记；检测与练习成绩为网页记录的结果，不等同于监考成绩。语法翻译的待核对答案单独统计。仅记录完成的一轮练习，不统计停留时长。</p></div></section><section id="grammarApp" hidden aria-label="A1 语法学习">
+<header><div><small>DEUTSCH / A1 / GRAMMATIK</small><h1>A1 · 语法学习室</h1></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="wstCheckGrammar" class="wst-check-btn" type="button" hidden>今日打卡</button><button id="grammarBack">返回课程</button></div></header>
 <div class="layout grammar-layout">
 <aside class="panel"><h2>语法专题</h2><div id="grammarList" class="list"></div></aside>
 <main class="panel grammar-main"><div id="grammarNumber" class="muted"></div><h1 id="grammarTitle"></h1><p id="grammarIntro"></p><p id="grammarSource" class="grammar-source"></p><section><h2>语法规则</h2><ul id="grammarRules"></ul></section><section><h2>变位与用法</h2><div id="grammarTable" class="grammar-table-wrap"></div></section><section id="grammarVisualSection" hidden><h2>图解与场景 · Grammatik im Bild</h2><div id="grammarVisuals"></div></section><section><h2>例句 · Beispiele</h2><div id="grammarExamples"></div><p id="grammarAudioStatus" role="status" class="muted"></p></section><section id="numberStudio" hidden aria-label="数字跟读专题">
@@ -124,7 +156,7 @@ button[aria-pressed="true"]{background:#e2f0e6;color:#18583f;border-color:#91baa
     <h1 id="studyTitle">单词学习室</h1>
     <div class="muted" id="cardCount"></div>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button id="returnPortal">返回课程 / 退出</button><div class="badge" id="levelBadge"></div><button id="quizHeader" class="primary" style="background:#fff;color:#143e34;border-color:#fff;font-weight:750">单词检测</button></div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button id="wstCheckVocab" class="wst-check-btn" type="button" hidden>今日打卡</button><button id="returnPortal">返回课程 / 退出</button><div class="badge" id="levelBadge"></div><button id="quizHeader" class="primary" style="background:#fff;color:#143e34;border-color:#fff;font-weight:750">单词检测</button></div>
 </header>
 <div class="layout">
   <aside class="panel sidebar">
@@ -252,6 +284,78 @@ async function api(path,opts={}){
 async function allRows(table,query){
  const result=[];for(let offset=0;;offset+=500){const batch=await api("/rest/v1/"+table+"?"+query+"&limit=500&offset="+offset);if(!Array.isArray(batch))throw Error("返回数据异常");result.push(...batch);if(batch.length<500)break}return result
 }
+let wstAttendanceData=null,wstStudents=[],wstSelected=null,wstToday="",wstDetailEpoch=0,wstOverviewEpoch=0,wstCheckBusy=false;
+function wstRpc(name,body={}){return api("/rest/v1/rpc/"+name,{method:"POST",body})}
+function wstNode(tag,t,cls){const n=document.createElement(tag);if(t!==undefined)n.textContent=String(t);if(cls)n.className=cls;return n}
+function wstLabelLevel(v){return v==="B1_GOETHE"?"歌德 B1":v}
+function wstDateTime(v){if(!v)return "—";return new Date(v).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}
+function wstUpdateCheckins(data){
+ wstAttendanceData=data;
+ for(const id of ["wstCheckHome","wstCheckGrammar","wstCheckVocab"]){const b=ui(id);b.hidden=admin||!identity;b.disabled=wstCheckBusy;b.textContent=data?.checked_today?"今日已打卡 ✓":"今日打卡";if(data?.checked_today)b.title="点击可刷新今日状态"}
+ ui("wstStudentBox").hidden=admin||!identity;
+ ui("wstAttendance").textContent=data?(data.today+" · "+(data.checked_today?"今日已打卡":"今日尚未打卡")+"｜累计 "+data.total_days+" 天 · 近30天 "+data.days30+" 天"):"打卡记录暂不可用，请点击今日打卡重试。";
+}
+async function wstLoadStatus(){
+ if(admin||!identity)return;
+ try{const data=await wstRpc("wortstudio_checkin_status");wstUpdateCheckins(data)}catch(e){wstUpdateCheckins(null);ui("wstAttendance").textContent="暂时无法读取打卡记录："+e.message}
+}
+async function wstCheckin(){
+ if(wstCheckBusy||!identity||admin)return;wstCheckBusy=true;
+ for(const id of ["wstCheckHome","wstCheckGrammar","wstCheckVocab"])ui(id).disabled=true;
+ try{const data=await wstRpc("wortstudio_daily_checkin");wstUpdateCheckins(data);if(!data.checked_today){await wstLoadStatus();if(!wstAttendanceData?.checked_today)throw Error("未确认写入，请重试")}}
+ catch(e){ui("wstAttendance").textContent="打卡未确认："+e.message;alert("打卡未确认："+e.message)}
+ finally{wstCheckBusy=false;for(const id of ["wstCheckHome","wstCheckGrammar","wstCheckVocab"])ui(id).disabled=false}
+}
+for(const id of ["wstCheckHome","wstCheckGrammar","wstCheckVocab"])ui(id).onclick=wstCheckin;
+function wstMetric(label,val){const box=wstNode("div",undefined,"wst-metric");box.append(wstNode("span",label,"wst-note"),wstNode("strong",val));return box}
+function wstTable(headers,rows){const t=wstNode("table"),head=wstNode("thead"),hr=wstNode("tr");for(const h of headers)hr.append(wstNode("th",h));head.append(hr);t.append(head);const body=wstNode("tbody");for(const vals of rows){const tr=wstNode("tr");for(const v of vals){const td=wstNode("td");if(v instanceof Node)td.append(v);else td.textContent=String(v??"—");tr.append(td)}body.append(tr)}t.append(body);return t}
+function wstRenderOverview(){
+ const needle=ui("wstStudentSearch").value.trim().toLowerCase(),filter=ui("wstStudentFilter").value,rows=wstStudents.filter(p=>(!needle||[p.email,p.display_name].some(x=>String(x||"").toLowerCase().includes(needle)))&&(filter==="all"||Boolean(p.checked_today)===(filter==="yes")));
+ ui("wstOverviewMetrics").replaceChildren(wstMetric("学生账号",wstStudents.length),wstMetric("今日已打卡",wstStudents.filter(p=>p.checked_today).length),wstMetric("今日未打卡",wstStudents.filter(p=>!p.checked_today).length),wstMetric("近30天有打卡",wstStudents.filter(p=>p.days30>0).length));
+ const values=rows.map(p=>{const label=wstNode("div");label.append(wstNode("strong",p.display_name||p.email||"未命名"),wstNode("div",p.display_name?p.email||"":"", "wst-note"));if(!p.active)label.append(wstNode("span","已停用","wst-no"));
+ const btn=wstNode("button","查看详情");btn.type="button";btn.onclick=()=>wstLoadDetail(p);return[label,wstNode("span",p.checked_today?"已打卡":"未打卡",p.checked_today?"wst-yes":"wst-no"),p.total_days,p.days30,p.mastered,p.vocab_tests,p.grammar_runs,p.number_runs,wstDateTime(p.last_activity),btn]});
+ const out=ui("wstOverviewTable");out.replaceChildren();if(rows.length)out.append(wstTable(["学生","今日","累计天数","近30天","已掌握词汇","词汇检测","语法训练","数字听写","最近记录","详情"],values));else out.append(wstNode("p","没有符合条件的学生。","wst-note"))
+}
+function wstCalendar(today,dates){
+ const set=new Set(dates||[]),wrap=wstNode("div",undefined,"wst-days"),end=new Date(today+"T00:00:00Z");
+ for(let i=29;i>=0;i--){const day=new Date(end.getTime()-i*86400000).toISOString().slice(0,10);const b=wstNode("div",day.slice(5)+(set.has(day)?" ✓":""),"wst-day"+(set.has(day)?" done":""));b.title=day+(set.has(day)?" 已打卡":" 未打卡");wrap.append(b)}return wrap;
+}
+function wstProgressCell(a,b){const box=wstNode("div"),bar=wstNode("div",undefined,"wst-bar"),fill=wstNode("span");fill.style.width=(b?Math.min(100,100*a/b):0)+"%";bar.append(fill);box.append(wstNode("span",a+" / "+b+(b?" · "+Math.round(100*a/b)+"%":"")),bar);return box}
+const WST_MODES={all:"完整训练",choice:"选择题",fill:"填空题",reorder:"排序题",correct:"纠错题",transform:"句型转换",translate:"中译德",mixed:"单元综合检测",retry:"错题重练",basic:"0–20",compound:"21–99",large:"100–9999",digits:"号码听写"};
+const wstKind=k=>({grammar:"语法",numbers:"数字听写",vocab:"词汇检测"}[k]||k);
+async function wstLoadDetail(p,scroll=true){
+ const request=++wstDetailEpoch;wstSelected=p.user_id;ui("wstDetail").hidden=false;ui("wstDetailTitle").textContent=p.display_name?(p.display_name+" · "+(p.email||"")):p.email||"学生详情";ui("wstDetailStatus").textContent="正在加载个人学习记录…";const body=ui("wstDetailBody");body.replaceChildren();if(scroll)ui("wstDetail").scrollIntoView({behavior:"smooth",block:"start"});
+ try{const d=await wstRpc("wortstudio_teacher_student",{p_student:p.user_id});if(request!==wstDetailEpoch)return;
+ const met=wstNode("div",undefined,"wst-grid");met.append(wstMetric("累计打卡",p.total_days+" 天"),wstMetric("近30天",p.days30+" 天"),wstMetric("词汇已掌握",p.mastered),wstMetric("语法完成轮数",p.grammar_runs));body.append(met,wstNode("h3","近30天学习打卡"),wstCalendar(d.today,d.dates),wstNode("p","绿色为已打卡；未打卡不代表当天没有学习。","wst-note"));
+ body.append(wstNode("h3","课程授权"));const grants=d.enrollments||[];body.append(wstNode("p",grants.length?grants.map(x=>wstLabelLevel(x.level)+"："+(x.available&&p.active?"已开通":"未开通/已停用")).join(" · "):"尚无课程授权","wst-note"));
+ body.append(wstNode("h3","词汇掌握情况 · 按课程与单元"));
+ const wordGroups=new Map();for(const w of d.word_units||[]){if(!wordGroups.has(w.level))wordGroups.set(w.level,[]);wordGroups.get(w.level).push(w)}
+ if(!wordGroups.size)body.append(wstNode("p","暂无词汇数据。","wst-note"));
+ for(const [level,units] of wordGroups){const details=wstNode("details"),summary=wstNode("summary",wstLabelLevel(level)+" · "+units.reduce((a,x)=>a+x.mastered,0)+" / "+units.reduce((a,x)=>a+x.total,0)+" 已掌握");details.append(summary);details.open=wordGroups.size===1;const wrap=wstNode("div",undefined,"wst-scroll");wrap.append(wstTable(["单元","已掌握 / 总词数","当前错词数"],units.map(w=>[(level==="B1_GOETHE"?"Thema ":"Lektion ")+w.lesson_no,wstProgressCell(w.mastered,w.total),w.wrong_words])));details.append(wrap);body.append(details)}
+ body.append(wstNode("h3","语法及数字听写 · 单元累计"));
+ const u=d.unit_scores||[];if(u.length){const wrap=wstNode("div",undefined,"wst-scroll");wrap.append(wstTable(["类型","单元","完成轮数","答题数","自动正确率","待核对题数"],u.map(x=>[wstKind(x.kind),wstLabelLevel(x.level)+" · L"+x.unit_no,x.runs,x.answered,wstProgressCell(x.correct,x.answered),x.review])));body.append(wrap)}else body.append(wstNode("p","尚未完成语法或听写训练。","wst-note"));
+ body.append(wstNode("h3","最近30次检测与练习成绩"));
+ const scores=d.scores||[];if(scores.length){const wrap=wstNode("div",undefined,"wst-scroll");wrap.append(wstTable(["时间（北京时间）","类型","课程 / 单元","专题 / 模式","答对 / 总题数","待核对"],scores.map(x=>[wstDateTime(x.created_at),wstKind(x.kind),wstLabelLevel(x.level)+(x.unit_no?" · L"+x.unit_no:""),(x.topic?x.topic+" · ":"")+(WST_MODES[x.mode]||x.mode||"—"),wstProgressCell(x.correct_count,x.total_questions),x.review_count])));body.append(wrap)}else body.append(wstNode("p","暂无检测成绩。","wst-note"));
+ ui("wstDetailStatus").textContent="最近记录："+wstDateTime(p.last_activity);
+ }catch(e){if(request===wstDetailEpoch)ui("wstDetailStatus").textContent="读取失败："+e.message}
+}
+async function wstLoadOverview(){
+ if(!admin||!identity)return;const request=++wstOverviewEpoch;ui("wstRefresh").disabled=true;ui("wstTeacherStatus").textContent="正在读取学习数据…";
+ try{const data=await wstRpc("wortstudio_teacher_overview");if(request!==wstOverviewEpoch)return;wstToday=data.today;wstStudents=data.students||[];wstRenderOverview();ui("wstTeacherStatus").textContent="统计日期："+wstToday+"（北京时间）";const p=wstStudents.find(x=>x.user_id===wstSelected);if(p)await wstLoadDetail(p,false)}
+ catch(e){if(request===wstOverviewEpoch)ui("wstTeacherStatus").textContent="学习管理暂不可用，请确认已执行打卡数据库脚本："+e.message}
+ finally{if(request===wstOverviewEpoch)ui("wstRefresh").disabled=false}
+}
+ui("wstOpenTeacher").onclick=()=>{if(!admin||!identity)return;ui("portal").hidden=true;ui("wstTeacher").hidden=false;wstLoadOverview();window.scrollTo(0,0)};
+ui("wstTeacherBack").onclick=()=>{wstOverviewEpoch++;wstDetailEpoch++;ui("wstRefresh").disabled=false;ui("wstTeacher").hidden=true;ui("portal").hidden=false;window.scrollTo(0,0)};
+ui("wstRefresh").onclick=wstLoadOverview;ui("wstStudentSearch").oninput=wstRenderOverview;ui("wstStudentFilter").onchange=wstRenderOverview;
+function wstRunId(){return crypto.randomUUID()}
+function wstSavePractice(params,target){
+ if(!identity||admin)return;
+ const status=wstNode("div","正在同步本轮成绩…","wst-sync-note"),parent=ui(target);parent.after(status);
+ const send=async()=>{status.replaceChildren(wstNode("span","正在同步本轮成绩…"));try{await wstRpc("wortstudio_record_practice",params);status.textContent="本轮成绩已同步至教师端。"}catch(e){const btn=wstNode("button","重试同步");btn.type="button";btn.onclick=send;status.replaceChildren(wstNode("span","成绩未同步："+e.message+" "),btn)}};
+ send()
+}
+function wstClearSync(target){const n=ui(target)?.nextElementSibling;if(n?.classList.contains("wst-sync-note"))n.remove()}
 function logout(){session=null;identity=null;location.reload()}
 ui("portalLogout").onclick=logout;ui("returnPortal").onclick=logout;
 ui("loginForm").onsubmit=async e=>{
@@ -272,7 +376,7 @@ ui("loginForm").onsubmit=async e=>{
   for(const c of levels){const btn=document.createElement("button");btn.textContent=(c.level==="A1"?"A1 词汇":courseLabel(c.level))+(c.published?"":" · 未发布");btn.className="primary";btn.onclick=()=>loadCourse(c.level,btn);box.append(btn)}
   if(levels.some(c=>c.level==="A1")){const g=document.createElement("button");g.className="primary";g.textContent="A1 语法";g.onclick=()=>loadGrammar(g);box.append(g)}
   say(levels.length?"请选择课程。":"暂未开通课程，请联系教师。");
-  if(admin){ui("adminPortal").hidden=false;try{await initAdmin()}catch(err){ui("adminMsg").textContent="读取学生列表失败："+err.message}}
+  if(!admin){wstUpdateCheckins(null);wstLoadStatus()}else{ui("wstStudentBox").hidden=true}if(admin){ui("adminPortal").hidden=false;try{await initAdmin()}catch(err){ui("adminMsg").textContent="读取学生列表失败："+err.message}}
  }catch(err){session=null;identity=null;ui("loginForm").hidden=false;ui("coursePortal").hidden=true;ui("adminPortal").hidden=true;say("登录或读取权限失败："+err.message)}
  finally{ui("loginSubmit").disabled=false}
 };
@@ -377,7 +481,7 @@ function numberQuizNew(retry=null){
  const mode=ui("numberQuizRange").value,items=[];
  if(retry)items.push(...retry);
  else{const seen=new Set();while(items.length<10){let answer;if(mode==="digits")answer=(items.length%2===0?"0":"")+Array.from({length:items.length%2===0?4:6},()=>Math.floor(Math.random()*10)).join("");else{const min=mode==="basic"?0:mode==="compound"?21:100,max=mode==="basic"?20:mode==="compound"?99:9999;answer=String(min+Math.floor(Math.random()*(max-min+1)))}if(seen.has(answer))continue;seen.add(answer);items.push({answer,word:mode==="digits"?[...answer].map(x=>NUMBER_BASE[Number(x)]).join(" "):germanNumber(Number(answer))})}}
- numberQuiz={items,index:0,correct:0,missed:[],answered:false};numberQuizShow()
+ wstClearSync("numberQuizFeedback");numberQuiz={items,index:0,correct:0,missed:[],answered:false,wstRound:wstRunId(),wstMode:retry?"retry":mode};numberQuizShow()
 }
 function numberQuizShow(){
  const q=numberQuiz;ui("numberQuizProgress").textContent="第 "+(q.index+1)+" / "+q.items.length+" 题 · 已答对 "+q.correct+" 题";ui("numberQuizInput").value="";ui("numberQuizInput").disabled=false;ui("numberQuizCheck").disabled=false;ui("numberQuizReplay").disabled=false;ui("numberQuizNext").disabled=true;ui("numberQuizRetry").disabled=true;ui("numberQuizFeedback").textContent="";q.answered=false;playNumberSequence([{word:q.items[q.index].word}],true,1)
@@ -388,10 +492,11 @@ function numberQuizCheck(){
  stopNumberAudio();q.answered=true;const item=q.items[q.index],ok=raw===item.answer;if(ok)q.correct++;else q.missed.push(item);
  ui("numberQuizInput").disabled=true;ui("numberQuizCheck").disabled=true;ui("numberQuizFeedback").textContent=(ok?"回答正确！":"正确答案："+item.answer)+" · "+item.word;
  ui("numberQuizProgress").textContent="已答 "+(q.index+1)+" / "+q.items.length+" · 答对 "+q.correct+" 题";
- if(q.index+1===q.items.length){ui("numberQuizFeedback").textContent+="\n本轮完成："+q.correct+" / "+q.items.length+" 题。";ui("numberQuizRetry").disabled=!q.missed.length;ui("numberQuizNext").disabled=true}
+ if(q.index+1===q.items.length){ui("numberQuizFeedback").textContent+="\n本轮完成："+q.correct+" / "+q.items.length+" 题。";ui("numberQuizRetry").disabled=!q.missed.length;ui("numberQuizNext").disabled=true;wstSavePractice({p_run:q.wstRound,p_kind:"numbers",p_topic:"A1-G11",p_mode:q.wstMode,p_total:q.items.length,p_correct:q.correct,p_review:0},"numberQuizFeedback")}
  else ui("numberQuizNext").disabled=false;
 }
 function initNumberStudio(){
+ wstClearSync("numberQuizFeedback");
  ui("numberRange").value="basic";renderNumberGrid();ui("numberInput").value="";ui("numberOutput").textContent="";
  const body=ui("numberSpecialBody");body.replaceChildren();
  for(const [n,word,note] of NUMBER_SPECIAL){const row=grammarNode("tr");for(const x of [String(n),word,note])row.append(grammarNode("td",x));const cell=grammarNode("td"),b=grammarNode("button","朗读");b.type="button";b.onclick=()=>playNumberSequence([{n,word}]);cell.append(b);row.append(cell);body.append(row)}
@@ -463,12 +568,13 @@ function grammarModeItems(row,mode){
  return mode==="all"?base:base.filter(e=>grammarQuestionType(e)===mode)
 }
 function renderGrammarExercises(row,mode="all",retry=null){
+ wstClearSync("grammarScore");const wstRound=wstRunId();let wstRecorded=false;
  const items=retry||grammarModeItems(row,mode),wrap=ui("grammarExercises");
  ui("grammarType").value=mode;wrap.replaceChildren();
  document.querySelector("#grammarApp .grammar-main").classList.toggle("grammar-mixed",mode==="mixed");
  let count=0,correct=0,review=0;const missed=[];
  ui("grammarPracticeNote").textContent=mode==="mixed"?"综合检测：暂时隐藏规则和例句，每个专题抽取3题。完成后建议重新练习错题。":"建议先看规则，再做完整训练。书写题检查大小写和拼写，末尾句号可省略；翻译题按参考答案自动匹配，其他合理表达需人工核对。";
- const score=()=>{let message="已答 "+count+" / "+items.length+" · 自动答对 "+correct+" 题"+(review?" · 待核对 "+review+" 题":"");if(items.length&&count===items.length)message+=" · 本轮完成（自动正确率 "+Math.round(correct/items.length*100)+"%）"+(missed.length?" · 建议重练未通过题目":" · 建议隔天再做综合检测");ui("grammarScore").textContent=message;ui("grammarRetry").disabled=count!==items.length||!missed.length};score();
+ const score=()=>{let message="已答 "+count+" / "+items.length+" · 自动答对 "+correct+" 题"+(review?" · 待核对 "+review+" 题":"");if(items.length&&count===items.length)message+=" · 本轮完成（自动正确率 "+Math.round(correct/items.length*100)+"%）"+(missed.length?" · 建议重练未通过题目":" · 建议隔天再做综合检测");ui("grammarScore").textContent=message;ui("grammarRetry").disabled=count!==items.length||!missed.length;if(items.length&&count===items.length&&!wstRecorded){wstRecorded=true;wstSavePractice({p_run:wstRound,p_kind:"grammar",p_topic:row.id,p_mode:retry?"retry":mode,p_total:items.length,p_correct:correct,p_review:review},"grammarScore")}};score();
  if(!items.length)wrap.append(grammarNode("p","当前专题没有该题型，请选择其他训练方式。","muted"));
  for(const [i,e] of items.entries()){
   const kind=grammarQuestionType(e),q=grammarNode("div",undefined,"grammar-question"),feedback=grammarNode("div","","grammar-feedback");

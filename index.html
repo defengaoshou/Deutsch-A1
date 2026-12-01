@@ -805,7 +805,7 @@ async function germanAudioPlay(raw,rate=1,notify=()=>{}){
  germanAudioStop();const token=germanAudioToken;germanAudioUnlock();
  const controller=new AbortController();germanAudioController=controller;
  const cacheKey=germanAudioLevel()+"|"+text;
- let timeout;
+ let timeout,cloudResponded=false;
  try{
   let buffer=germanAudioMemory.get(cacheKey);
   if(!buffer){
@@ -814,6 +814,7 @@ async function germanAudioPlay(raw,rate=1,notify=()=>{}){
    timeout=setTimeout(()=>controller.abort(),23000);
    const res=await fetch(PROJECT+"/functions/v1/german-tts",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({text,level:germanAudioLevel()}),signal:controller.signal});
    if(token!==germanAudioToken)return false;
+   cloudResponded=true;
    if(!res.ok){
     if(res.status===404||res.status===503){germanAudioUnavailableUntil=Date.now()+60000;return await germanLocalFallback(text,rate,token,notify)}
     if(res.status===429){notify("德语语音生成额度暂时用完，请稍后重试。");return false}
@@ -845,6 +846,7 @@ async function germanAudioPlay(raw,rate=1,notify=()=>{}){
   });
  }catch(e){
   if(token!==germanAudioToken)return false;
+  if(!cloudResponded&&!controller.signal.aborted){germanAudioUnavailableUntil=Date.now()+60000;return await germanLocalFallback(text,rate,token,notify)}
   notify(controller.signal.aborted?"音频加载超时，请再次点击朗读。":"在线德语音频播放失败，请再次点击朗读。");return false
  }finally{clearTimeout(timeout);if(germanAudioController===controller)germanAudioController=null}
 }

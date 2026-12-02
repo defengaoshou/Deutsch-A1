@@ -384,6 +384,69 @@ function chooseGermanVoice(voices){
 // Shared German MP3 player. Cloud pronunciation does not use device TTS.
 let germanAudioContext=null,germanAudioToken=0,germanAudioController=null,germanAudioStopPlayback=null,germanAudioUnavailableUntil=0;
 const germanAudioMemory=new Map();
+// Private textbook MP3: preload authenticated bytes and play via native HTMLAudioElement.
+const textbookBlobs=new Map(),textbookPending=new Map();
+let textbookPlayer=null;
+function textbookClear(){textbookBlobs.clear();for(const entry of textbookPending.values())entry.controller.abort();textbookPending.clear()}
+function textbookLoad(path){
+ const token=session?.access_token;if(!token)return Promise.reject(Error("请重新登录"));
+ const key=identity?.id+"|"+path;
+ if(textbookBlobs.has(key))return Promise.resolve(textbookBlobs.get(key));
+ if(textbookPending.has(key))return textbookPending.get(key).promise;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ const entry={controller,promise:null};
+ entry.promise=(async()=>{
+  try{
+   const encoded=path.split("/").map(encodeURIComponent).join("/");
+   const res=await fetch(PROJECT+"/storage/v1/object/authenticated/wortstudio-recordings/"+encoded,{headers:{apikey:KEY,Authorization:"Bearer "+token},signal:controller.signal,cache:"no-store"});
+   if(!res.ok)throw Error("教材录音读取失败（HTTP "+res.status+"）");
+   const bytes=await res.arrayBuffer();if(!bytes.byteLength)throw Error("教材录音文件为空");
+   if(session?.access_token!==token||controller.signal.aborted)throw Error("请重新登录或重试");
+   const blob=new Blob([bytes],{type:"audio/mpeg"});
+   textbookBlobs.set(key,blob);if(textbookBlobs.size>48)textbookBlobs.delete(textbookBlobs.keys().next().value);
+   return blob
+  }catch(e){if(controller.signal.aborted)throw Error("教材录音加载超时，请重试");throw e}
+  finally{clearTimeout(timer);if(textbookPending.get(key)===entry)textbookPending.delete(key)}
+ })();
+ textbookPending.set(key,entry);return entry.promise
+}
+function textbookPreload(path){if(path&&textbookPending.size<6)textbookLoad(path).catch(()=>{})}
+function textbookNative(blob,rate,token,notify){
+ if(token!==germanAudioToken)return Promise.resolve(false);
+ const audio=textbookPlayer||(textbookPlayer=new Audio());
+ audio.preload="auto";audio.setAttribute("playsinline","");audio.muted=false;audio.volume=1;
+ const url=URL.createObjectURL(blob);
+ return new Promise(resolve=>{
+  let done=false,timer;
+  const finish=(ok,message="")=>{
+   if(done)return;done=true;clearTimeout(timer);audio.onended=null;audio.onerror=null;
+   if(germanAudioStopPlayback===cancel)germanAudioStopPlayback=null;
+   try{audio.pause();audio.removeAttribute("src");audio.load()}catch{}
+   URL.revokeObjectURL(url);
+   if(message&&token===germanAudioToken)notify(message);resolve(ok)
+  };
+  const cancel=()=>finish(false);
+  germanAudioStopPlayback=cancel;
+  audio.onended=()=>finish(true);
+  audio.onerror=()=>finish(false,"教材 MP3 播放失败（媒体错误 "+(audio.error?.code||0)+"），请重试。");
+  timer=setTimeout(()=>finish(false,"教材录音播放超时，请重新点击朗读。"),45000);
+  try{
+   audio.src=url;audio.playbackRate=Math.max(.65,Math.min(1.3,Number(rate)||1));
+   const playing=audio.play();
+   Promise.resolve(playing).then(()=>{if(!done&&token===germanAudioToken)notify("教材原版录音 · MP3")}).catch(e=>finish(false,e?.name==="NotAllowedError"?"录音已加载，请再次点击朗读以启用手机声音。":"教材 MP3 播放失败，请重新点击朗读。"))
+  }catch(e){finish(false,"教材 MP3 播放失败，请重新点击朗读。")}
+ })
+}
+async function textbookPlay(path,rate,token,notify){
+ const key=identity?.id+"|"+path;
+ try{
+  let blob=textbookBlobs.get(key);
+  if(!blob){notify("正在加载教材录音…");blob=await textbookLoad(path)}
+  if(token!==germanAudioToken)return false;
+  return await textbookNative(blob,rate,token,notify)
+ }catch(e){if(token===germanAudioToken)notify(e.message||"教材录音加载失败，请重试");return false}
+}
+
 function germanAudioUnlock(){
  try{const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;
  if(!germanAudioContext)germanAudioContext=new Context();
@@ -420,27 +483,14 @@ async function germanLocalFallback(text,rate,token,notify){
 async function germanAudioPlay(raw,rate=1,notify=()=>{},recordingPath=null,courseLevel="A1"){
  const text=String(raw||"").normalize("NFC").trim().replace(/\s+/g," ");
  if(!text)return false;
- germanAudioStop();const token=germanAudioToken;germanAudioUnlock();
+ germanAudioStop();const token=germanAudioToken;
+ if(recordingPath)return textbookPlay(recordingPath,rate,token,notify);
+ germanAudioUnlock();
  const controller=new AbortController();germanAudioController=controller;
  const cacheKey=recordingPath?"recorded|"+recordingPath:courseLevel+"|"+text;
  let timeout,cloudResponded=false;
  try{
   let buffer=germanAudioMemory.get(cacheKey);
-  if(!buffer&&recordingPath){
-   if(!session?.access_token){notify("请先登录。");return false}
-   timeout=setTimeout(()=>controller.abort(),23000);
-   const path=recordingPath.split("/").map(encodeURIComponent).join("/");
-   const res=await fetch(PROJECT+"/storage/v1/object/authenticated/wortstudio-recordings/"+path,{headers:{apikey:KEY,Authorization:"Bearer "+session.access_token},signal:controller.signal,cache:"no-store"});
-   if(token!==germanAudioToken)return false;
-   if(!res.ok){notify("教材录音暂不可用，请确认音频已上传并有访问权限。");return false}
-   const bytes=await res.arrayBuffer();if(token!==germanAudioToken)return false;
-   if(!germanAudioContext)throw Error("audio context unavailable");
-   buffer=await germanAudioContext.decodeAudioData(bytes);
-   if(token!==germanAudioToken)return false;
-   germanAudioMemory.set(cacheKey,buffer);
-   if(germanAudioMemory.size>60)germanAudioMemory.delete(germanAudioMemory.keys().next().value);
-   clearTimeout(timeout);
-  }
   if(!buffer){
    if(Date.now()<germanAudioUnavailableUntil)return await germanLocalFallback(text,rate,token,notify);
    if(!session?.access_token){notify("请先登录。");return false}
@@ -568,7 +618,7 @@ function wstSavePractice(params,target){
  send()
 }
 function wstClearSync(target){const n=ui(target)?.nextElementSibling;if(n?.classList.contains("wst-sync-note"))n.remove()}
-function logout(){germanAudioStop();germanAudioMemory.clear();session=null;identity=null;location.reload()}
+function logout(){germanAudioStop();textbookClear();germanAudioMemory.clear();session=null;identity=null;location.reload()}
 ui("portalLogout").onclick=logout;ui("returnPortal").onclick=logout;
 ui("loginForm").onsubmit=async e=>{
  e.preventDefault();ui("loginSubmit").disabled=true;say("正在登录…");
@@ -848,7 +898,9 @@ async function saveEnrollments(){
 function startStudy(rows,level,dbProgress,recordings=[]){
 const recordingMap=new Map(recordings.map(r=>[r.vocabulary_id+"|"+r.kind,r]));
 const recordingText=s=>String(s||"").normalize("NFC").trim().replace(/\s+/g," ");
-function speakCard(w,kind="word",rate=1,silent=false){if(!w)return;const t=kind==="example"?w.e:w.w;const r=recordingMap.get(w.id+"|"+kind);const expected=level+"/"+w.id+"_"+kind+".mp3";const path=r&&r.object_path===expected&&recordingText(t)===recordingText(r.source_text)?r.object_path:null;speak(t,rate,silent,path)}
+function recordingPathFor(w,kind){if(!w)return null;const t=kind==="example"?w.e:w.w;const r=recordingMap.get(w.id+"|"+kind);const expected=level+"/"+w.id+"_"+kind+".mp3";return r&&r.object_path===expected&&recordingText(t)===recordingText(r.source_text)?r.object_path:null}
+function preloadCard(w){for(const kind of ["word","example"])textbookPreload(recordingPathFor(w,kind))}
+function speakCard(w,kind="word",rate=1,silent=false){if(!w)return;const t=kind==="example"?w.e:w.w;const path=recordingPathFor(w,kind);if(!path&&level==="A1"&&w.lessonNo===1){stopSpeech();voiceStatus("第一单元教材录音未匹配或未获授权，请联系老师。");return}speak(t,rate,silent,path)}
 const words = rows.map(r=>({id:r.id,w:r.word,f:r.word_form,c:r.meaning_zh,e:r.example_de,ec:r.example_zh,p:r.visual,lesson:(level==="B1_GOETHE"?"Thema ":"Lektion ")+r.lesson_no,lessonNo:r.lesson_no,x:r.exam_details||{}}));
 const LESSON_META = {"Lektion 1": {"title": "Sommerkurs in Leipzig", "short": "L1"}, "Lektion 2": {"title": "Möller oder Müller?", "short": "L2"}, "Lektion 3": {"title": "Arbeiten im Café", "short": "L3"}, "Lektion 4": {"title": "Lecker essen!", "short": "L4"}, "Lektion 5": {"title": "Hast du Zeit?", "short": "L5"}, "Lektion 6": {"title": "Meine Stadt", "short": "L6"}, "Lektion 7": {"title": "Der neue Job", "short": "L7"}, "Lektion 8": {"title": "Freizeit und Hobbys", "short": "L8"}, "Lektion 9": {"title": "Zuhause", "short": "L9"}, "Lektion 10": {"title": "Familie Schumann", "short": "L10"}, "Lektion 11": {"title": "Viel Arbeit", "short": "L11"}, "Lektion 12": {"title": "Essen und Trinken", "short": "L12"}, "Lektion 13": {"title": "Fit und gesund", "short": "L13"}, "Lektion 14": {"title": "Voll im Trend", "short": "L14"}, "Lektion 15": {"title": "Jahreszeiten und Feste", "short": "L15"}, "Lektion 16": {"title": "Ab in den Urlaub!", "short": "L16"}};
 const A2_LESSON_TITLES=["Klassentreffen","Mobil leben","Wohnen und Zusammenleben","Hast du Netz?","So arbeiten wir heute","Was liest du gerade?","Leben mit Tieren","Global und regional","Alltagsleben","Festival – Sommer","Natur und Umwelt","Reparieren und Selbermachen","Gipfelstürmer","Freunde fürs Leben","Leben auf dem Land","Glück und Lebensträume"];
@@ -963,6 +1015,7 @@ function renderCard(forceRead=false){
     autoStudy(null);
     return;
   }
+  preloadCard(w);preloadCard(state.filtered[state.index+1]);
   el('markBtn').disabled=false;el('scanActions').hidden=!w.src;el('exampleLabel').textContent=level==="B1_GOETHE"?"必背例句 · BEISPIELSATZ":w.ocr?'教材例句':'教材原句 · BEISPIELSATZ';
   el('examDetails').hidden=level!=="B1_GOETHE";
   if(level==="B1_GOETHE"){
@@ -1029,7 +1082,7 @@ el('resetBtn').onclick=()=>{
 el('prevBtn').onclick=()=>{ if(state.index>0){state.index--; renderList(); renderCard(); renderStats();} };
 el('nextBtn').onclick=()=>{ if(state.index<state.filtered.length-1){state.index++; renderList(); renderCard(); renderStats();} };
 el('speakWord').onclick=()=>{const w=currentWord(); speakCard(w,"word",1);};
-el('speakEx').onclick=()=>{const w=currentWord(); speakCard(w,"example",0.88);};
+el('speakEx').onclick=()=>{const w=currentWord(); speakCard(w,"example",1);};
 
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||el('scanDialog').open||el('editDialog').open||el('quizDialog').open) return;
@@ -1066,7 +1119,7 @@ function qoverlap(a,b){const bset=new Set(qtokens(b));return qtokens(a).some(x=>
 function qquestion(w,type){if(type==='mixed')type=qshuffle(qspellOK(w)?['decn','cnde','spell']:['decn','cnde'])[0];if(type==='spell'&&!qspellOK(w))type='cnde';if(type==='spell')return {w,type,prompt:w.c,answer:w.w,options:[]};const field=type==='decn'?'c':'w',promptField=type==='decn'?'w':'c',answer=w[field];const seen=new Set([qfold(answer)]);let options=[answer];const pool=qbase();const candidates=[...qshuffle(pool.filter(v=>v.lesson===w.lesson)),...qshuffle(pool.filter(v=>v.lesson!==w.lesson))];for(const v of candidates){if(options.length>=4)break;if(qfold(v[promptField])===qfold(w[promptField])||qfold(v.w)===qfold(w.w)||qoverlap(v.c,w.c)||seen.has(qfold(v[field])))continue;seen.add(qfold(v[field]));options.push(v[field]);}return {w,type,prompt:w[promptField],answer,options:qshuffle(options)}}
 function qbegin(pool,type){quiz={questions:pool.map(w=>qquestion(w,type)),i:0,results:[],answered:false,active:true};qview('active');qrender()}
 function qstart(){const pool=qshuffle(qpool()),n=qel('quizCount').value;if(!pool.length)return;qbegin(n==='all'?pool:pool.slice(0,Number(n)),qel('quizType').value)}
-function qrender(){const q=quiz.questions[quiz.i];if(!q)return qfinish();quiz.answered=false;qel('quizStep').textContent=`第 ${quiz.i+1} / ${quiz.questions.length} 题 · ${q.w.lesson}`;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=(quiz.i/quiz.questions.length*100)+'%';qel('quizInstruction').textContent=q.type==='decn'?'请选择对应的中文释义':q.type==='cnde'?'请选择对应的德语单词':'请根据中文释义拼写德语单词';qel('quizPrompt').textContent=q.prompt;qel('quizOptions').replaceChildren();qel('quizWriting').hidden=q.type!=='spell';qel('quizAnswer').value='';qel('quizAnswer').disabled=false;qel('quizSubmit').disabled=false;qel('quizFeedback').hidden=true;qel('quizFeedback').className='quizFeedback';qel('quizNext').hidden=true;qel('quizListen').hidden=true;qel('quizSkip').hidden=false;for(const a of q.options){const b=document.createElement('button');b.textContent=a;b.onclick=()=>qgrade(a);qel('quizOptions').append(b)}if(q.type==='spell')qel('quizAnswer').focus();stopSpeech();if(autoRead.quiz&&q.type==='decn')speakCard(q.w,"word",1,true)}
+function qrender(){const q=quiz.questions[quiz.i];if(!q)return qfinish();preloadCard(q.w);preloadCard(quiz.questions[quiz.i+1]?.w);quiz.answered=false;qel('quizStep').textContent=`第 ${quiz.i+1} / ${quiz.questions.length} 题 · ${q.w.lesson}`;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=(quiz.i/quiz.questions.length*100)+'%';qel('quizInstruction').textContent=q.type==='decn'?'请选择对应的中文释义':q.type==='cnde'?'请选择对应的德语单词':'请根据中文释义拼写德语单词';qel('quizPrompt').textContent=q.prompt;qel('quizOptions').replaceChildren();qel('quizWriting').hidden=q.type!=='spell';qel('quizAnswer').value='';qel('quizAnswer').disabled=false;qel('quizSubmit').disabled=false;qel('quizFeedback').hidden=true;qel('quizFeedback').className='quizFeedback';qel('quizNext').hidden=true;qel('quizListen').hidden=true;qel('quizSkip').hidden=false;for(const a of q.options){const b=document.createElement('button');b.textContent=a;b.onclick=()=>qgrade(a);qel('quizOptions').append(b)}if(q.type==='spell')qel('quizAnswer').focus();stopSpeech();if(autoRead.quiz&&q.type==='decn')speakCard(q.w,"word",1,true)}
 function qgrade(answer,skip=false){if(quiz.answered||!quiz.active)return;const q=quiz.questions[quiz.i];if(!skip&&!qnorm(answer))return;quiz.answered=true;const ok=!skip&&qnorm(answer)===qnorm(q.answer);quiz.results.push({q,answer:skip?'（跳过）':answer,ok});if(ok)delete quizWrong[qid(q.w)];else quizWrong[qid(q.w)]=true;syncProgress(q.w,{wrong_count:ok?0:(remoteProgress.get(q.w.id)?.wrong_count||0)+1});for(const b of qel('quizOptions').children){b.disabled=true;if(b.textContent===q.answer)b.classList.add('qRight');else if(b.textContent===answer)b.classList.add('qWrong')}qel('quizAnswer').disabled=true;qel('quizSubmit').disabled=true;qel('quizSkip').hidden=true;qel('quizListen').hidden=false;qel('quizNext').hidden=false;qel('quizNext').textContent=quiz.i===quiz.questions.length-1?'查看成绩':'下一题 →';qel('quizFeedback').className='quizFeedback '+(ok?'good':'bad');qel('quizFeedback').textContent=(ok?'回答正确':skip?'已跳过':'回答错误')+'\n正确答案：'+q.answer+'\n'+q.w.w+' — '+q.w.c+(q.w.f?'\n'+q.w.f:'');qel('quizFeedback').hidden=false;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=((quiz.i+1)/quiz.questions.length*100)+'%';qel('quizNext').focus();if(autoRead.quiz)speakCard(q.w,"word",1,true)}
 function qnext(){if(!quiz.answered)return;quiz.i++;qrender()}
 function qfinish(){stopSpeech();quiz.active=false;qview('finished');const n=quiz.results.length,correct=quiz.results.filter(x=>x.ok).length,wrong=quiz.results.filter(x=>!x.ok);if(n)writeQueue=writeQueue.then(()=>api("/rest/v1/test_results",{method:"POST",headers:{Prefer:"return=minimal"},body:{user_id:identity.id,level,total_questions:n,correct_count:correct}})).catch(e=>alert("成绩保存失败："+e.message));qel('quizPercent').textContent=(n?Math.round(correct/n*100):0)+'% 正确率';qel('quizTotal').textContent=n;qel('quizCorrect').textContent=correct;qel('quizIncorrect').textContent=wrong.length;qel('quizRetry').disabled=!wrong.length;qel('quizMistakes').replaceChildren();if(!wrong.length)qel('quizMistakes').textContent='本轮没有错题。';for(const r of wrong){const d=document.createElement('div');d.className='quizMistake';const a=document.createElement('strong');a.textContent=r.q.w.w+' — '+r.q.w.c;const b=document.createElement('div');b.className='muted';b.textContent=r.q.w.lesson+' · 你的答案：'+r.answer+'；正确答案：'+r.q.answer;const e=document.createElement('div');e.textContent=r.q.w.e||'';const c=document.createElement('div');c.className='muted';c.textContent=r.q.w.ec||'';d.append(a,b,e,c);qel('quizMistakes').append(d)}}

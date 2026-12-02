@@ -708,7 +708,8 @@ async function loadCourse(level,btn){
   const progress=await allRows("learning_progress","select=vocabulary_id,mastered,wrong_count&user_id=eq."+encodeURIComponent(identity.id)+"&level=eq."+encodeURIComponent(level)+"&order=vocabulary_id.asc");
   ui("studyTitle").textContent=courseLabel(level)+" · 单词学习室";ui("studySubtitle").textContent="DEUTSCH / "+(level==="B1_GOETHE"?"GOETHE B1":level)+" / WORTSTUDIO";ui("cardCount").textContent="共 "+rows.length+" 个单词卡";ui("levelBadge").textContent=(level==="B1_GOETHE"?"备考类别：B1":"教材等级："+level);
   ui("portal").hidden=true;ui("studyApp").hidden=false;
-  startStudy(rows,level,progress);
+  let recordings=[];try{recordings=await allRows("wortstudio_recordings","select=vocabulary_id,kind,object_path,source_text&level=eq."+encodeURIComponent(level)+"&order=vocabulary_id.asc,kind.asc")}catch(e){console.info("Textbook recordings not configured",e.message)}
+  startStudy(rows,level,progress,recordings);
  }catch(err){ui("studyApp").hidden=true;ui("portal").hidden=false;say("加载失败："+err.message)}finally{btn.disabled=false}
 }
 let adminStudents=[];
@@ -736,7 +737,10 @@ async function saveEnrollments(){
   ui("adminMsg").textContent="课程授权已保存。学生重新登录后可查看最新权限。";await loadEnrollments()
  }finally{ui("saveEnroll").disabled=false;ui("studentSelect").disabled=false}
 }
-function startStudy(rows,level,dbProgress){
+function startStudy(rows,level,dbProgress,recordings=[]){
+const recordingMap=new Map(recordings.map(r=>[r.vocabulary_id+"|"+r.kind,r]));
+const recordingText=s=>String(s||"").normalize("NFC").trim().replace(/\s+/g," ");
+function speakCard(w,kind="word",rate=1,silent=false){if(!w)return;const t=kind==="example"?w.e:w.w;const r=recordingMap.get(w.id+"|"+kind);const expected=level+"/"+w.id+"_"+kind+".mp3";const path=r&&r.object_path===expected&&recordingText(t)===recordingText(r.source_text)?r.object_path:null;speak(t,rate,silent,path)}
 const words = rows.map(r=>({id:r.id,w:r.word,f:r.word_form,c:r.meaning_zh,e:r.example_de,ec:r.example_zh,p:r.visual,lesson:(level==="B1_GOETHE"?"Thema ":"Lektion ")+r.lesson_no,lessonNo:r.lesson_no,x:r.exam_details||{}}));
 const LESSON_META = {"Lektion 1": {"title": "Sommerkurs in Leipzig", "short": "L1"}, "Lektion 2": {"title": "Möller oder Müller?", "short": "L2"}, "Lektion 3": {"title": "Arbeiten im Café", "short": "L3"}, "Lektion 4": {"title": "Lecker essen!", "short": "L4"}, "Lektion 5": {"title": "Hast du Zeit?", "short": "L5"}, "Lektion 6": {"title": "Meine Stadt", "short": "L6"}, "Lektion 7": {"title": "Der neue Job", "short": "L7"}, "Lektion 8": {"title": "Freizeit und Hobbys", "short": "L8"}, "Lektion 9": {"title": "Zuhause", "short": "L9"}, "Lektion 10": {"title": "Familie Schumann", "short": "L10"}, "Lektion 11": {"title": "Viel Arbeit", "short": "L11"}, "Lektion 12": {"title": "Essen und Trinken", "short": "L12"}, "Lektion 13": {"title": "Fit und gesund", "short": "L13"}, "Lektion 14": {"title": "Voll im Trend", "short": "L14"}, "Lektion 15": {"title": "Jahreszeiten und Feste", "short": "L15"}, "Lektion 16": {"title": "Ab in den Urlaub!", "short": "L16"}};
 const A2_LESSON_TITLES=["Klassentreffen","Mobil leben","Wohnen und Zusammenleben","Hast du Netz?","So arbeiten wir heute","Was liest du gerade?","Leben mit Tieren","Global und regional","Alltagsleben","Festival – Sommer","Natur und Umwelt","Reparieren und Selbermachen","Gipfelstürmer","Freunde fürs Leben","Leben auf dem Land","Glück und Lebensträume"];
@@ -799,15 +803,30 @@ async function germanLocalFallback(text,rate,token,notify){
   try{synth.speak(u)}catch{finish(false)}
  })
 }
-async function germanAudioPlay(raw,rate=1,notify=()=>{}){
+async function germanAudioPlay(raw,rate=1,notify=()=>{},recordingPath=null){
  const text=String(raw||"").normalize("NFC").trim().replace(/\s+/g," ");
  if(!text)return false;
  germanAudioStop();const token=germanAudioToken;germanAudioUnlock();
  const controller=new AbortController();germanAudioController=controller;
- const cacheKey=germanAudioLevel()+"|"+text;
+ const cacheKey=recordingPath?"recorded|"+recordingPath:germanAudioLevel()+"|"+text;
  let timeout,cloudResponded=false;
  try{
   let buffer=germanAudioMemory.get(cacheKey);
+  if(!buffer&&recordingPath){
+   if(!session?.access_token){notify("请先登录。");return false}
+   timeout=setTimeout(()=>controller.abort(),23000);
+   const path=recordingPath.split("/").map(encodeURIComponent).join("/");
+   const res=await fetch(PROJECT+"/storage/v1/object/authenticated/wortstudio-recordings/"+path,{headers:{apikey:KEY,Authorization:"Bearer "+session.access_token},signal:controller.signal,cache:"no-store"});
+   if(token!==germanAudioToken)return false;
+   if(!res.ok){notify("教材录音暂不可用，请确认音频已上传并有访问权限。");return false}
+   const bytes=await res.arrayBuffer();if(token!==germanAudioToken)return false;
+   if(!germanAudioContext)throw Error("audio context unavailable");
+   buffer=await germanAudioContext.decodeAudioData(bytes);
+   if(token!==germanAudioToken)return false;
+   germanAudioMemory.set(cacheKey,buffer);
+   if(germanAudioMemory.size>60)germanAudioMemory.delete(germanAudioMemory.keys().next().value);
+   clearTimeout(timeout);
+  }
   if(!buffer){
    if(Date.now()<germanAudioUnavailableUntil)return await germanLocalFallback(text,rate,token,notify);
    if(!session?.access_token){notify("请先登录。");return false}
@@ -846,6 +865,7 @@ async function germanAudioPlay(raw,rate=1,notify=()=>{}){
   });
  }catch(e){
   if(token!==germanAudioToken)return false;
+  if(recordingPath){notify("教材录音加载或播放失败，请再次点击朗读。");return false}
   if(!cloudResponded&&!controller.signal.aborted){germanAudioUnavailableUntil=Date.now()+60000;return await germanLocalFallback(text,rate,token,notify)}
   notify(controller.signal.aborted?"音频加载超时，请再次点击朗读。":"在线德语音频播放失败，请再次点击朗读。");return false
  }finally{clearTimeout(timeout);if(germanAudioController===controller)germanAudioController=null}
@@ -853,8 +873,8 @@ async function germanAudioPlay(raw,rate=1,notify=()=>{}){
 
 function stopSpeech(){speechRequest++;germanAudioStop()}
 function autoButtons(){for(const [id,k] of [['studyAuto','study'],['quizAuto','quiz']]){el(id).textContent='自动朗读：'+(autoRead[k]?'开':'关');el(id).setAttribute('aria-pressed',String(autoRead[k]))}}
-function setAuto(k){autoRead[k]=!autoRead[k];try{localStorage.setItem(AUTO_KEY,JSON.stringify(autoRead))}catch(e){};autoButtons();stopSpeech();if(!autoRead[k])return;if(k==='study')speak(currentWord()?.w,1,true);else if(quiz.active){const q=quiz.questions[quiz.i];if(q&&(q.type==='decn'||quiz.answered))speak(q.w.w,1,true)}}
-function autoStudy(w,force=false){const key=w?wordKey(w):null;const changed=key!==lastStudyKey;lastStudyKey=key;if(changed)stopSpeech();if(studyReady&&autoRead.study&&w&&(changed||force)&&!el('quizDialog').open)speak(w.w,1,true)}
+function setAuto(k){autoRead[k]=!autoRead[k];try{localStorage.setItem(AUTO_KEY,JSON.stringify(autoRead))}catch(e){};autoButtons();stopSpeech();if(!autoRead[k])return;if(k==='study')speakCard(currentWord(),"word",1,true);else if(quiz.active){const q=quiz.questions[quiz.i];if(q&&(q.type==='decn'||quiz.answered))speakCard(q.w,"word",1,true)}}
+function autoStudy(w,force=false){const key=w?wordKey(w):null;const changed=key!==lastStudyKey;lastStudyKey=key;if(changed)stopSpeech();if(studyReady&&autoRead.study&&w&&(changed||force)&&!el('quizDialog').open)speakCard(w,"word",1,true)}
 
 
 function loadProgress(){return Object.fromEntries(dbProgress.filter(p=>p.mastered).map(p=>[p.vocabulary_id,true]));}
@@ -994,9 +1014,9 @@ function chooseGermanVoice(voices){
   const de=voices.filter(v=>/^de(?:-|$)/.test(normalize(v)));
   return de.find(v=>normalize(v)==='de-de'&&v.localService)||de.find(v=>normalize(v)==='de-de')||de[0]||null;
 }
-function speak(text, rate=1, silent=false){
+function speak(text, rate=1, silent=false,recordingPath=null){
  if(!text)return;stopSpeech();const request=speechRequest;
- voiceStatus("");germanAudioPlay(text,rate,message=>{if(request===speechRequest)voiceStatus(message)})
+ voiceStatus("");germanAudioPlay(text,rate,message=>{if(request===speechRequest)voiceStatus(message)},recordingPath)
 }
 
 el('lessonFilter').onchange=()=>applyFilters(true);
@@ -1012,9 +1032,9 @@ el('resetBtn').onclick=()=>{
 };
 el('prevBtn').onclick=()=>{ if(state.index>0){state.index--; renderList(); renderCard(); renderStats();} };
 el('nextBtn').onclick=()=>{ if(state.index<state.filtered.length-1){state.index++; renderList(); renderCard(); renderStats();} };
-el('speakWord').onclick=()=>{const w=currentWord(); speak(w?.w,1);};
-el('speakSlow').onclick=()=>{const w=currentWord(); speak(w?.w,0.72);};
-el('speakEx').onclick=()=>{const w=currentWord(); speak(w?.e,0.88);};
+el('speakWord').onclick=()=>{const w=currentWord(); speakCard(w,"word",1);};
+el('speakSlow').onclick=()=>{const w=currentWord(); speakCard(w,"word",0.72);};
+el('speakEx').onclick=()=>{const w=currentWord(); speakCard(w,"example",0.88);};
 
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||el('scanDialog').open||el('editDialog').open||el('quizDialog').open) return;
@@ -1051,12 +1071,12 @@ function qoverlap(a,b){const bset=new Set(qtokens(b));return qtokens(a).some(x=>
 function qquestion(w,type){if(type==='mixed')type=qshuffle(qspellOK(w)?['decn','cnde','spell']:['decn','cnde'])[0];if(type==='spell'&&!qspellOK(w))type='cnde';if(type==='spell')return {w,type,prompt:w.c,answer:w.w,options:[]};const field=type==='decn'?'c':'w',promptField=type==='decn'?'w':'c',answer=w[field];const seen=new Set([qfold(answer)]);let options=[answer];const pool=qbase();const candidates=[...qshuffle(pool.filter(v=>v.lesson===w.lesson)),...qshuffle(pool.filter(v=>v.lesson!==w.lesson))];for(const v of candidates){if(options.length>=4)break;if(qfold(v[promptField])===qfold(w[promptField])||qfold(v.w)===qfold(w.w)||qoverlap(v.c,w.c)||seen.has(qfold(v[field])))continue;seen.add(qfold(v[field]));options.push(v[field]);}return {w,type,prompt:w[promptField],answer,options:qshuffle(options)}}
 function qbegin(pool,type){quiz={questions:pool.map(w=>qquestion(w,type)),i:0,results:[],answered:false,active:true};qview('active');qrender()}
 function qstart(){const pool=qshuffle(qpool()),n=qel('quizCount').value;if(!pool.length)return;qbegin(n==='all'?pool:pool.slice(0,Number(n)),qel('quizType').value)}
-function qrender(){const q=quiz.questions[quiz.i];if(!q)return qfinish();quiz.answered=false;qel('quizStep').textContent=`第 ${quiz.i+1} / ${quiz.questions.length} 题 · ${q.w.lesson}`;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=(quiz.i/quiz.questions.length*100)+'%';qel('quizInstruction').textContent=q.type==='decn'?'请选择对应的中文释义':q.type==='cnde'?'请选择对应的德语单词':'请根据中文释义拼写德语单词';qel('quizPrompt').textContent=q.prompt;qel('quizOptions').replaceChildren();qel('quizWriting').hidden=q.type!=='spell';qel('quizAnswer').value='';qel('quizAnswer').disabled=false;qel('quizSubmit').disabled=false;qel('quizFeedback').hidden=true;qel('quizFeedback').className='quizFeedback';qel('quizNext').hidden=true;qel('quizListen').hidden=true;qel('quizSkip').hidden=false;for(const a of q.options){const b=document.createElement('button');b.textContent=a;b.onclick=()=>qgrade(a);qel('quizOptions').append(b)}if(q.type==='spell')qel('quizAnswer').focus();stopSpeech();if(autoRead.quiz&&q.type==='decn')speak(q.w.w,1,true)}
-function qgrade(answer,skip=false){if(quiz.answered||!quiz.active)return;const q=quiz.questions[quiz.i];if(!skip&&!qnorm(answer))return;quiz.answered=true;const ok=!skip&&qnorm(answer)===qnorm(q.answer);quiz.results.push({q,answer:skip?'（跳过）':answer,ok});if(ok)delete quizWrong[qid(q.w)];else quizWrong[qid(q.w)]=true;syncProgress(q.w,{wrong_count:ok?0:(remoteProgress.get(q.w.id)?.wrong_count||0)+1});for(const b of qel('quizOptions').children){b.disabled=true;if(b.textContent===q.answer)b.classList.add('qRight');else if(b.textContent===answer)b.classList.add('qWrong')}qel('quizAnswer').disabled=true;qel('quizSubmit').disabled=true;qel('quizSkip').hidden=true;qel('quizListen').hidden=false;qel('quizNext').hidden=false;qel('quizNext').textContent=quiz.i===quiz.questions.length-1?'查看成绩':'下一题 →';qel('quizFeedback').className='quizFeedback '+(ok?'good':'bad');qel('quizFeedback').textContent=(ok?'回答正确':skip?'已跳过':'回答错误')+'\n正确答案：'+q.answer+'\n'+q.w.w+' — '+q.w.c+(q.w.f?'\n'+q.w.f:'');qel('quizFeedback').hidden=false;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=((quiz.i+1)/quiz.questions.length*100)+'%';qel('quizNext').focus();if(autoRead.quiz)speak(q.w.w,1,true)}
+function qrender(){const q=quiz.questions[quiz.i];if(!q)return qfinish();quiz.answered=false;qel('quizStep').textContent=`第 ${quiz.i+1} / ${quiz.questions.length} 题 · ${q.w.lesson}`;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=(quiz.i/quiz.questions.length*100)+'%';qel('quizInstruction').textContent=q.type==='decn'?'请选择对应的中文释义':q.type==='cnde'?'请选择对应的德语单词':'请根据中文释义拼写德语单词';qel('quizPrompt').textContent=q.prompt;qel('quizOptions').replaceChildren();qel('quizWriting').hidden=q.type!=='spell';qel('quizAnswer').value='';qel('quizAnswer').disabled=false;qel('quizSubmit').disabled=false;qel('quizFeedback').hidden=true;qel('quizFeedback').className='quizFeedback';qel('quizNext').hidden=true;qel('quizListen').hidden=true;qel('quizSkip').hidden=false;for(const a of q.options){const b=document.createElement('button');b.textContent=a;b.onclick=()=>qgrade(a);qel('quizOptions').append(b)}if(q.type==='spell')qel('quizAnswer').focus();stopSpeech();if(autoRead.quiz&&q.type==='decn')speakCard(q.w,"word",1,true)}
+function qgrade(answer,skip=false){if(quiz.answered||!quiz.active)return;const q=quiz.questions[quiz.i];if(!skip&&!qnorm(answer))return;quiz.answered=true;const ok=!skip&&qnorm(answer)===qnorm(q.answer);quiz.results.push({q,answer:skip?'（跳过）':answer,ok});if(ok)delete quizWrong[qid(q.w)];else quizWrong[qid(q.w)]=true;syncProgress(q.w,{wrong_count:ok?0:(remoteProgress.get(q.w.id)?.wrong_count||0)+1});for(const b of qel('quizOptions').children){b.disabled=true;if(b.textContent===q.answer)b.classList.add('qRight');else if(b.textContent===answer)b.classList.add('qWrong')}qel('quizAnswer').disabled=true;qel('quizSubmit').disabled=true;qel('quizSkip').hidden=true;qel('quizListen').hidden=false;qel('quizNext').hidden=false;qel('quizNext').textContent=quiz.i===quiz.questions.length-1?'查看成绩':'下一题 →';qel('quizFeedback').className='quizFeedback '+(ok?'good':'bad');qel('quizFeedback').textContent=(ok?'回答正确':skip?'已跳过':'回答错误')+'\n正确答案：'+q.answer+'\n'+q.w.w+' — '+q.w.c+(q.w.f?'\n'+q.w.f:'');qel('quizFeedback').hidden=false;qel('quizLiveScore').textContent=`答对 ${quiz.results.filter(x=>x.ok).length} 题`;qel('quizProgress').style.width=((quiz.i+1)/quiz.questions.length*100)+'%';qel('quizNext').focus();if(autoRead.quiz)speakCard(q.w,"word",1,true)}
 function qnext(){if(!quiz.answered)return;quiz.i++;qrender()}
 function qfinish(){stopSpeech();quiz.active=false;qview('finished');const n=quiz.results.length,correct=quiz.results.filter(x=>x.ok).length,wrong=quiz.results.filter(x=>!x.ok);if(n)writeQueue=writeQueue.then(()=>api("/rest/v1/test_results",{method:"POST",headers:{Prefer:"return=minimal"},body:{user_id:identity.id,level,total_questions:n,correct_count:correct}})).catch(e=>alert("成绩保存失败："+e.message));qel('quizPercent').textContent=(n?Math.round(correct/n*100):0)+'% 正确率';qel('quizTotal').textContent=n;qel('quizCorrect').textContent=correct;qel('quizIncorrect').textContent=wrong.length;qel('quizRetry').disabled=!wrong.length;qel('quizMistakes').replaceChildren();if(!wrong.length)qel('quizMistakes').textContent='本轮没有错题。';for(const r of wrong){const d=document.createElement('div');d.className='quizMistake';const a=document.createElement('strong');a.textContent=r.q.w.w+' — '+r.q.w.c;const b=document.createElement('div');b.className='muted';b.textContent=r.q.w.lesson+' · 你的答案：'+r.answer+'；正确答案：'+r.q.answer;const e=document.createElement('div');e.textContent=r.q.w.e||'';const c=document.createElement('div');c.className='muted';c.textContent=r.q.w.ec||'';d.append(a,b,e,c);qel('quizMistakes').append(d)}}
 qel('quizLesson').innerHTML=qel('lessonFilter').innerHTML;for(const id of ['quizLesson','quizScope','quizType','quizCount'])qel(id).onchange=qavailable;
-qel('quizHeader').onclick=qel('quizOpen').onclick=qopen;qel('quizClose').onclick=qclose;qel('quizDialog').addEventListener('cancel',e=>{e.preventDefault();qclose()});qel('quizStart').onclick=qstart;qel('quizSubmit').onclick=()=>qgrade(qel('quizAnswer').value);qel('quizAnswer').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();qgrade(qel('quizAnswer').value)}});qel('quizSkip').onclick=()=>qgrade('',true);qel('quizNext').onclick=qnext;qel('quizListen').onclick=()=>speak(quiz.questions[quiz.i]?.w.w);qel('quizAgain').onclick=()=>{qview('setup');qavailable()};qel('quizRetry').onclick=()=>{const wrong=quiz.results.filter(x=>!x.ok).map(x=>x.q.w);if(wrong.length)qbegin(qshuffle(wrong),qel('quizType').value)};
+qel('quizHeader').onclick=qel('quizOpen').onclick=qopen;qel('quizClose').onclick=qclose;qel('quizDialog').addEventListener('cancel',e=>{e.preventDefault();qclose()});qel('quizStart').onclick=qstart;qel('quizSubmit').onclick=()=>qgrade(qel('quizAnswer').value);qel('quizAnswer').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();qgrade(qel('quizAnswer').value)}});qel('quizSkip').onclick=()=>qgrade('',true);qel('quizNext').onclick=qnext;qel('quizListen').onclick=()=>speakCard(quiz.questions[quiz.i]?.w,"word");qel('quizAgain').onclick=()=>{qview('setup');qavailable()};qel('quizRetry').onclick=()=>{const wrong=quiz.results.filter(x=>!x.ok).map(x=>x.q.w);if(wrong.length)qbegin(qshuffle(wrong),qel('quizType').value)};
 for(const k of ['ä','ö','ü','ß','Ä','Ö','Ü']){const b=document.createElement('button');b.type='button';b.textContent=k;b.onclick=()=>{const input=qel('quizAnswer');if(input.disabled)return;const a=input.selectionStart??input.value.length,z=input.selectionEnd??a;input.setRangeText(k,a,z,'end');input.focus()};qel('quizKeys').append(b)}
 
 el('studyAuto').onclick=()=>setAuto('study');el('quizAuto').onclick=()=>setAuto('quiz');autoButtons();

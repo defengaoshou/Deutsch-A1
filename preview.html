@@ -283,6 +283,18 @@ const germanAudioMemory=new Map();
 // Private textbook MP3: preload authenticated bytes and play via native HTMLAudioElement.
 const textbookBlobs=new Map(),textbookPending=new Map();
 let textbookPlayer=null;
+const textbookIOS=/iPad|iPhone|iPod/i.test(navigator.userAgent||"")||(/Mac/i.test(navigator.platform||"")&&navigator.maxTouchPoints>1);
+function textbookDataURL(bytes){
+ const arr=new Uint8Array(bytes);let binary="";
+ for(let i=0;i<arr.length;i+=8192)binary+=String.fromCharCode(...arr.subarray(i,i+8192));
+ return "data:audio/mpeg;base64,"+btoa(binary)
+}
+function textbookPrepareGesture(){
+ if(!textbookIOS)return;
+ try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch{}
+ germanAudioUnlock();
+}
+
 function textbookClear(){textbookBlobs.clear();for(const entry of textbookPending.values())entry.controller.abort();textbookPending.clear()}
 function textbookLoad(path){
  const token=session?.access_token;if(!token)return Promise.reject(Error("请重新登录"));
@@ -299,26 +311,28 @@ function textbookLoad(path){
    const bytes=await res.arrayBuffer();if(!bytes.byteLength)throw Error("教材录音文件为空");
    if(session?.access_token!==token||controller.signal.aborted)throw Error("请重新登录或重试");
    const blob=new Blob([bytes],{type:"audio/mpeg"});
-   textbookBlobs.set(key,blob);if(textbookBlobs.size>48)textbookBlobs.delete(textbookBlobs.keys().next().value);
-   return blob
+   const media={blob,bytes,dataURL:textbookIOS?textbookDataURL(bytes):null};
+   textbookBlobs.set(key,media);if(textbookBlobs.size>48)textbookBlobs.delete(textbookBlobs.keys().next().value);
+   return media
   }catch(e){if(controller.signal.aborted)throw Error("教材录音加载超时，请重试");throw e}
   finally{clearTimeout(timer);if(textbookPending.get(key)===entry)textbookPending.delete(key)}
  })();
  textbookPending.set(key,entry);return entry.promise
 }
 function textbookPreload(path){if(path&&textbookPending.size<6)textbookLoad(path).catch(()=>{})}
-function textbookNative(blob,rate,token,notify){
+function textbookNative(media,rate,token,notify){
  if(token!==germanAudioToken)return Promise.resolve(false);
  const audio=textbookPlayer||(textbookPlayer=new Audio());
+ if(textbookIOS&&!audio.isConnected){audio.hidden=true;document.body.appendChild(audio)}
  audio.preload="auto";audio.setAttribute("playsinline","");audio.muted=false;audio.volume=1;
- const url=URL.createObjectURL(blob);
+ const url=media.dataURL||URL.createObjectURL(media.blob);
  return new Promise(resolve=>{
   let done=false,timer;
   const finish=(ok,message="")=>{
    if(done)return;done=true;clearTimeout(timer);audio.onended=null;audio.onerror=null;
    if(germanAudioStopPlayback===cancel)germanAudioStopPlayback=null;
    try{audio.pause();audio.removeAttribute("src");audio.load()}catch{}
-   URL.revokeObjectURL(url);
+   if(!media.dataURL)URL.revokeObjectURL(url);
    if(message&&token===germanAudioToken)notify(message);resolve(ok)
   };
   const cancel=()=>finish(false);
@@ -329,9 +343,28 @@ function textbookNative(blob,rate,token,notify){
   try{
    audio.src=url;audio.playbackRate=Math.max(.65,Math.min(1.3,Number(rate)||1));
    const playing=audio.play();
-   Promise.resolve(playing).then(()=>{if(!done&&token===germanAudioToken)notify("教材原版录音 · MP3")}).catch(e=>finish(false,e?.name==="NotAllowedError"?"录音已加载，请再次点击朗读以启用手机声音。":"教材 MP3 播放失败，请重新点击朗读。"))
+   Promise.resolve(playing).then(()=>{if(!done&&token===germanAudioToken)notify("教材原版录音 · MP3"+(textbookIOS?" · iOS 原生播放":""))}).catch(e=>finish(false,e?.name==="NotAllowedError"?"录音已加载，请再次点击朗读以启用手机声音。":"教材 MP3 播放失败（"+(e?.name||"未知错误")+"），请重试。"))
   }catch(e){finish(false,"教材 MP3 播放失败，请重新点击朗读。")}
  })
+}
+async function textbookWebAudio(media,rate,token,notify){
+ const ctx=germanAudioContext;if(!ctx||token!==germanAudioToken)return false;
+ try{
+  if(ctx.state!=="running"){
+   await Promise.race([ctx.resume(),new Promise((_,reject)=>setTimeout(()=>reject(Error("AudioContext "+ctx.state)),2500))]);
+  }
+  if(ctx.state!=="running"||token!==germanAudioToken)return false;
+  const buffer=await ctx.decodeAudioData(media.bytes.slice(0));
+  if(token!==germanAudioToken)return false;
+  return await new Promise(resolve=>{
+   const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=Math.max(.65,Math.min(1.3,Number(rate)||1));source.connect(ctx.destination);
+   let done=false,timer;
+   const finish=ok=>{if(done)return;done=true;clearTimeout(timer);source.onended=null;if(germanAudioStopPlayback===cancel)germanAudioStopPlayback=null;try{source.disconnect()}catch{}resolve(ok)};
+   const cancel=()=>{finish(false);try{source.stop()}catch{}};
+   germanAudioStopPlayback=cancel;source.onended=()=>finish(true);timer=setTimeout(cancel,45000);
+   try{source.start();notify("教材原版录音 · MP3 · iOS 兼容播放")}catch{finish(false)}
+  })
+ }catch(e){if(token===germanAudioToken)notify("iOS 音频兼容播放失败（"+(e?.name||"Error")+"），请重新点击朗读。");return false}
 }
 async function textbookPlay(path,rate,token,notify){
  const key=identity?.id+"|"+path;
@@ -339,7 +372,9 @@ async function textbookPlay(path,rate,token,notify){
   let blob=textbookBlobs.get(key);
   if(!blob){notify("正在加载教材录音…");blob=await textbookLoad(path)}
   if(token!==germanAudioToken)return false;
-  return await textbookNative(blob,rate,token,notify)
+  const ok=await textbookNative(blob,rate,token,notify);
+  if(!ok&&textbookIOS&&token===germanAudioToken)return await textbookWebAudio(blob,rate,token,notify);
+  return ok
  }catch(e){if(token===germanAudioToken)notify(e.message||"教材录音加载失败，请重试");return false}
 }
 
@@ -380,7 +415,7 @@ async function germanAudioPlay(raw,rate=1,notify=()=>{},recordingPath=null,cours
  const text=String(raw||"").normalize("NFC").trim().replace(/\s+/g," ");
  if(!text)return false;
  germanAudioStop();const token=germanAudioToken;
- if(recordingPath)return textbookPlay(recordingPath,rate,token,notify);
+ if(recordingPath){textbookPrepareGesture();return textbookPlay(recordingPath,rate,token,notify)}
  germanAudioUnlock();
  const controller=new AbortController();germanAudioController=controller;
  const cacheKey=recordingPath?"recorded|"+recordingPath:courseLevel+"|"+text;
@@ -796,7 +831,7 @@ const recordingMap=new Map(recordings.map(r=>[r.vocabulary_id+"|"+r.kind,r]));
 const recordingText=s=>String(s||"").normalize("NFC").trim().replace(/\s+/g," ");
 function recordingPathFor(w,kind){if(!w)return null;const t=kind==="example"?w.e:w.w;const r=recordingMap.get(w.id+"|"+kind);const expected=level+"/"+w.id+"_"+kind+".mp3";return r&&r.object_path===expected&&recordingText(t)===recordingText(r.source_text)?r.object_path:null}
 function preloadCard(w){for(const kind of ["word","example"])textbookPreload(recordingPathFor(w,kind))}
-function speakCard(w,kind="word",rate=1,silent=false){if(!w)return;const t=kind==="example"?w.e:w.w;const path=recordingPathFor(w,kind);if(!path&&level==="A1"&&w.lessonNo===1){stopSpeech();voiceStatus("第一单元教材录音未匹配或未获授权，请联系老师。");return}speak(t,rate,silent,path)}
+function speakCard(w,kind="word",rate=1,silent=false){if(!w)return;const t=kind==="example"?w.e:w.w;const path=recordingPathFor(w,kind);if(!path&&level==="A1"&&w.lessonNo===1){stopSpeech();voiceStatus("第一单元教材录音未匹配或未获授权，请联系老师。"+(textbookIOS?" [iOS-2]":""));return}speak(t,rate,silent,path)}
 const words = rows.map(r=>({id:r.id,w:r.word,f:r.word_form,c:r.meaning_zh,e:r.example_de,ec:r.example_zh,p:r.visual,lesson:(level==="B1_GOETHE"?"Thema ":"Lektion ")+r.lesson_no,lessonNo:r.lesson_no,x:r.exam_details||{}}));
 const LESSON_META = {"Lektion 1": {"title": "Sommerkurs in Leipzig", "short": "L1"}, "Lektion 2": {"title": "Möller oder Müller?", "short": "L2"}, "Lektion 3": {"title": "Arbeiten im Café", "short": "L3"}, "Lektion 4": {"title": "Lecker essen!", "short": "L4"}, "Lektion 5": {"title": "Hast du Zeit?", "short": "L5"}, "Lektion 6": {"title": "Meine Stadt", "short": "L6"}, "Lektion 7": {"title": "Der neue Job", "short": "L7"}, "Lektion 8": {"title": "Freizeit und Hobbys", "short": "L8"}, "Lektion 9": {"title": "Zuhause", "short": "L9"}, "Lektion 10": {"title": "Familie Schumann", "short": "L10"}, "Lektion 11": {"title": "Viel Arbeit", "short": "L11"}, "Lektion 12": {"title": "Essen und Trinken", "short": "L12"}, "Lektion 13": {"title": "Fit und gesund", "short": "L13"}, "Lektion 14": {"title": "Voll im Trend", "short": "L14"}, "Lektion 15": {"title": "Jahreszeiten und Feste", "short": "L15"}, "Lektion 16": {"title": "Ab in den Urlaub!", "short": "L16"}};
 const A2_LESSON_TITLES=["Klassentreffen","Mobil leben","Wohnen und Zusammenleben","Hast du Netz?","So arbeiten wir heute","Was liest du gerade?","Leben mit Tieren","Global und regional","Alltagsleben","Festival – Sommer","Natur und Umwelt","Reparieren und Selbermachen","Gipfelstürmer","Freunde fürs Leben","Leben auf dem Land","Glück und Lebensträume"];
@@ -961,7 +996,7 @@ function voiceStatus(message){
 }
 function speak(text, rate=1, silent=false,recordingPath=null){
  if(!text)return;stopSpeech();const request=speechRequest;
- voiceStatus("");germanAudioPlay(text,rate,message=>{if(request===speechRequest)voiceStatus(message)},recordingPath,level)
+ voiceStatus("");germanAudioPlay(text,rate,message=>{if(request===speechRequest)voiceStatus(message+(message&&textbookIOS?" [iOS-2]":""))},recordingPath,level)
 }
 
 el('lessonFilter').onchange=()=>applyFilters(true);

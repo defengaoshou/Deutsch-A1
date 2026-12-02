@@ -337,7 +337,6 @@ button[aria-pressed="true"]{background:#e2f0e6;color:#18583f;border-color:#91baa
 
     <div class="controls">
       <button id="speakWord">朗读单词</button>
-      <button id="speakSlow">慢速朗读</button>
       <button id="speakEx">朗读例句</button>
       <button id="studyAuto" aria-pressed="true">自动朗读：开</button>
     </div>
@@ -1033,7 +1032,6 @@ el('resetBtn').onclick=()=>{
 el('prevBtn').onclick=()=>{ if(state.index>0){state.index--; renderList(); renderCard(); renderStats();} };
 el('nextBtn').onclick=()=>{ if(state.index<state.filtered.length-1){state.index++; renderList(); renderCard(); renderStats();} };
 el('speakWord').onclick=()=>{const w=currentWord(); speakCard(w,"word",1);};
-el('speakSlow').onclick=()=>{const w=currentWord(); speakCard(w,"word",0.72);};
 el('speakEx').onclick=()=>{const w=currentWord(); speakCard(w,"example",0.88);};
 
 document.addEventListener('keydown', e => {

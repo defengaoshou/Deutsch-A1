@@ -1054,6 +1054,7 @@ function renderList(){
 
 // Coordinates follow the existing 795 × 590 classroom illustration, scaled to the displayed image.
 const classroomHotspots=[["die Tafel",27,0,116,34],["der Stuhl",4,36,121,65],["der Tisch",4,67,113,96],["der Stift",4,97,116,126],["der Marker",4,127,137,154],["der Laptop",4,155,137,185],["das Buch",4,188,121,213],["das Heft",4,215,109,240],["die Uhr",143,87,231,123],["die Tür",322,48,412,84],["das Plakat",692,42,784,78],["der Bleistift",297,243,397,279],["der Stuhl",537,260,628,297],["der Laptop",270,388,367,424],["die Tasche",394,388,485,424],["der Kuli",442,435,513,470],["das Handy",505,480,595,516],["das Heft",616,493,691,529],["der Kaffee",701,513,790,550],["das Buch",128,448,209,483],["der Textmarker",230,453,353,488],["das Brötchen",8,486,118,521],["der Tisch",384,488,467,522]];
+const classroomMeanings={"die Tafel":"黑板","die Uhr":"钟；表","die Tür":"门","das Plakat":"海报","der Bleistift":"铅笔","der Stuhl":"椅子","der Laptop":"笔记本电脑","die Tasche":"包","der Kuli":"圆珠笔","der Tisch":"桌子","das Handy":"手机","das Heft":"练习本；笔记本","der Kaffee":"咖啡","das Buch":"书","der Textmarker":"荧光笔","das Brötchen":"小面包","der Stift":"笔（统称）","der Marker":"记号笔"};
 function classroomCard(){return level==="A1"?words.find(w=>w.lessonNo===0&&(w.id==="L0-22"||String(w.w).trim().toLowerCase()==="der kursraum")):null}
 function classroomImage(w){return !!w&&typeof w.p==="string"&&w.p.length<500000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(w.p)}
 function createClassroomPanel(src,zoomMode=false){
@@ -1067,7 +1068,7 @@ function createClassroomPanel(src,zoomMode=false){
   const wordlist=document.createElement('div');wordlist.className='classroom-wordlist';
   const links=new Map();let request=0;
   for(const [term,x1,y1,x2,y2] of classroomHotspots){
-    const item=words.find(v=>v.lessonNo===0&&String(v.w).trim()===term)||{w:term,lessonNo:0};
+    const item=words.find(v=>v.lessonNo===0&&String(v.w).trim()===term)||{w:term,c:classroomMeanings[term]||'',lessonNo:0};
     const button=document.createElement('button');button.type='button';button.className='classroom-hotspot';
     button.title='朗读 '+term;button.setAttribute('aria-label','朗读 '+term);
     Object.assign(button.style,{left:(100*x1/795)+'%',top:(100*y1/590)+'%',width:(100*(x2-x1)/795)+'%',height:(100*(y2-y1)/590)+'%'});
@@ -1096,7 +1097,7 @@ function createClassroomPanel(src,zoomMode=false){
   return {panel,stage,scroll};
 }
 function openClassroomZoom(){
-  const room=classroomCard();if(!classroomImage(room))return;
+  const room=classroomCard();if(currentWord()!==room||!classroomImage(room))return;
   if(document.getElementById('classroomZoom')?.open)return;
   stopSpeech();
   const dialog=document.createElement('dialog');dialog.id='classroomZoom';dialog.setAttribute('aria-label','Der Kursraum · 教室图片点读');
@@ -1117,7 +1118,7 @@ function renderClassroomPoints(visual,w){
 function renderCard(forceRead=false){
   const w = state.filtered[state.index];
   el('visual').classList.remove('classroom-points');
-  el('classroomQuick').hidden=!(level==='A1'&&w?.lessonNo===0&&classroomImage(classroomCard()));
+  el('classroomQuick').hidden=!(w===classroomCard()&&classroomImage(w));
   const showExample=!!w&&!(level==="A1"&&w.lessonNo===0);
   el('exampleBlock').hidden=!showExample;
   el('speakEx').hidden=!showExample;

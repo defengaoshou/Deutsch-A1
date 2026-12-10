@@ -28,6 +28,7 @@ select,input{width:100%;margin:5px 0 10px}
 .form,.meaning,.translation{text-align:center}.meaning{font-size:24px;margin:14px 0 8px}
 .form{color:#45675b}.translation{color:#55776b}
 .example{background:#f4f7f5;border-radius:14px;padding:16px 18px;margin:18px 0;line-height:1.7}
+.example[hidden],#speakEx[hidden]{display:none!important}
 .example .label{font-size:12px;letter-spacing:.08em;color:#557768;font-weight:700}
 .example .de{font-size:20px;font-weight:700;margin:8px 0 10px}
 .example .cn{font-size:17px;color:#355b51}
@@ -322,7 +323,7 @@ button[aria-pressed="true"]{background:#e2f0e6;color:#18583f;border-color:#91baa
     <div class="meaning" id="meaning"></div>
     <div class="translation" id="translationHint"></div>
 
-    <div class="example">
+    <div class="example" id="exampleBlock">
       <div class="label" id="exampleLabel">教材原句 · BEISPIELSATZ</div>
       <div class="de" id="example"></div>
       <div class="cn" id="exampleCn"></div>
@@ -934,7 +935,7 @@ function startStudy(rows,level,dbProgress,recordings=[]){
 const recordingMap=new Map(recordings.map(r=>[r.vocabulary_id+"|"+r.kind,r]));
 const recordingText=s=>String(s||"").normalize("NFC").trim().replace(/\s+/g," ");
 function recordingPathFor(w,kind){if(!w)return null;const t=kind==="example"?w.e:w.w;const r=recordingMap.get(w.id+"|"+kind);const expected=level+"/"+w.id+"_"+kind+".mp3";return r&&r.object_path===expected&&recordingText(t)===recordingText(r.source_text)?r.object_path:null}
-function preloadCard(w){for(const kind of ["word","example"])textbookPreload(recordingPathFor(w,kind))}
+function preloadCard(w){for(const kind of (level==="A1"&&w?.lessonNo===0?["word"]:["word","example"]))textbookPreload(recordingPathFor(w,kind))}
 function speakCard(w,kind="word",rate=1,silent=false){if(!w)return;const t=kind==="example"?w.e:w.w;const path=recordingPathFor(w,kind);if(!path&&level==="A1"&&w.lessonNo===1){stopSpeech();voiceStatus("第一单元教材录音未匹配或未获授权，请联系老师。"+(textbookIOS?" [iOS-2]":""));return}speak(t,rate,silent,path)}
 const words = rows.map(r=>({id:r.id,w:r.word,f:r.word_form,c:r.meaning_zh,e:r.example_de,ec:r.example_zh,p:r.visual,lesson:level==="A1"&&r.lesson_no===0?"Start":(level==="B1_GOETHE"?"Thema ":"Lektion ")+r.lesson_no,lessonNo:r.lesson_no,x:r.exam_details||{}}));
 const LESSON_META = {"Start": {"title": "Ankommen, sehen, leben", "short": "L0"}, "Lektion 1": {"title": "Sommerkurs in Leipzig", "short": "L1"}, "Lektion 2": {"title": "Möller oder Müller?", "short": "L2"}, "Lektion 3": {"title": "Arbeiten im Café", "short": "L3"}, "Lektion 4": {"title": "Lecker essen!", "short": "L4"}, "Lektion 5": {"title": "Hast du Zeit?", "short": "L5"}, "Lektion 6": {"title": "Meine Stadt", "short": "L6"}, "Lektion 7": {"title": "Der neue Job", "short": "L7"}, "Lektion 8": {"title": "Freizeit und Hobbys", "short": "L8"}, "Lektion 9": {"title": "Zuhause", "short": "L9"}, "Lektion 10": {"title": "Familie Schumann", "short": "L10"}, "Lektion 11": {"title": "Viel Arbeit", "short": "L11"}, "Lektion 12": {"title": "Essen und Trinken", "short": "L12"}, "Lektion 13": {"title": "Fit und gesund", "short": "L13"}, "Lektion 14": {"title": "Voll im Trend", "short": "L14"}, "Lektion 15": {"title": "Jahreszeiten und Feste", "short": "L15"}, "Lektion 16": {"title": "Ab in den Urlaub!", "short": "L16"}};
@@ -1032,6 +1033,9 @@ function renderList(){
 
 function renderCard(forceRead=false){
   const w = state.filtered[state.index];
+  const showExample=!!w&&!(level==="A1"&&w.lessonNo===0);
+  el('exampleBlock').hidden=!showExample;
+  el('speakEx').hidden=!showExample;
   if(!w) {
     el('examDetails').hidden=true;
     el('word').textContent='没有匹配结果';
@@ -1072,8 +1076,8 @@ function renderCard(forceRead=false){
   el('form').textContent = w.f || '—';
   el('meaning').textContent = w.c || '';
   el('translationHint').textContent = '';
-  el('example').textContent = w.e || '';
-  el('exampleCn').textContent = w.ec || '';
+  el('example').textContent = showExample ? w.e || '' : '';
+  el('exampleCn').textContent = showExample ? w.ec || '' : '';
   el('meaning').className = 'meaning' + (state.hideCn ? ' hidden':'' );
   el('translationHint').className = 'translation' + (state.hideCn ? ' hidden':'' );
   el('exampleCn').className = 'cn' + (state.hideCn ? ' hidden':'' );
@@ -1121,7 +1125,7 @@ el('resetBtn').onclick=()=>{
 el('prevBtn').onclick=()=>{ if(state.index>0){state.index--; renderList(); renderCard(); renderStats();} };
 el('nextBtn').onclick=()=>{ if(state.index<state.filtered.length-1){state.index++; renderList(); renderCard(); renderStats();} };
 el('speakWord').onclick=()=>{const w=currentWord(); speakCard(w,"word",1);};
-el('speakEx').onclick=()=>{const w=currentWord(); speakCard(w,"example",1);};
+el('speakEx').onclick=()=>{const w=currentWord();if(w&&!(level==="A1"&&w.lessonNo===0))speakCard(w,"example",1);};
 
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||el('scanDialog').open||el('editDialog').open||el('quizDialog').open) return;

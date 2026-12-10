@@ -24,6 +24,17 @@ select,input{width:100%;margin:5px 0 10px}
 .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
 .badge{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;background:#eef6f1;color:#1d5b46;font-size:12px;font-weight:700}
 .visual{background:linear-gradient(135deg,#e5f2e8,#f9f2da);height:180px;border-radius:16px;display:grid;place-items:center;font-size:96px;margin:20px 0 12px;overflow:hidden}.visual img{width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+.visual.classroom-points{height:auto;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;font-size:14px;overflow:visible}
+.classroom-stage{position:relative;width:100%;max-width:795px;aspect-ratio:795/590;isolation:isolate}
+.classroom-stage img{width:100%;height:100%;object-fit:fill;border-radius:8px}
+.classroom-hotspot{position:absolute;display:block;min-width:0;min-height:0;padding:0;border:1px solid rgba(29,91,70,.32);border-radius:3px;background:rgba(255,255,255,.03);box-shadow:none;cursor:pointer;touch-action:manipulation;z-index:1}
+.classroom-hotspot:hover,.classroom-hotspot:focus-visible,.classroom-hotspot.is-reading{background:rgba(255,221,104,.35);border-color:#a36d00;outline:2px solid #a36d00;outline-offset:1px}
+.classroom-hint{font-size:13px;text-align:center;color:#45675b;margin:0;line-height:1.5}
+.classroom-readout{font-size:16px;font-weight:700;color:#195b45;min-height:24px;text-align:center;margin:0}
+.classroom-wordlist{display:none;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
+.classroom-wordlist button{font-size:13px;padding:6px 9px;min-height:34px}
+@media(max-width:600px){.visual.classroom-points{padding:6px;gap:6px}.classroom-wordlist{display:flex}}
+
 .word{text-align:center;font-size:clamp(28px,4vw,44px);font-weight:800;overflow-wrap:anywhere;margin:14px 0 6px}
 .form,.meaning,.translation{text-align:center}.meaning{font-size:24px;margin:14px 0 8px}
 .form{color:#45675b}.translation{color:#55776b}
@@ -1031,8 +1042,37 @@ function renderList(){
   });
 }
 
+// Coordinates follow the existing 795 × 590 classroom illustration, scaled to the displayed image.
+const classroomHotspots=[["die Tafel",27,0,116,34],["der Stuhl",4,36,121,65],["der Tisch",4,67,113,96],["der Stift",4,97,116,126],["der Marker",4,127,137,154],["der Laptop",4,155,137,185],["das Buch",4,188,121,213],["das Heft",4,215,109,240],["die Uhr",143,87,231,123],["die Tür",322,48,412,84],["das Plakat",692,42,784,78],["der Bleistift",297,243,397,279],["der Stuhl",537,260,628,297],["der Laptop",270,388,367,424],["die Tasche",394,388,485,424],["der Kuli",442,435,513,470],["das Handy",505,480,595,516],["das Heft",616,493,691,529],["der Kaffee",701,513,790,550],["das Buch",128,448,209,483],["der Textmarker",230,453,353,488],["das Brötchen",8,486,118,521],["der Tisch",384,488,467,522]];
+function renderClassroomPoints(visual,img){
+  visual.classList.add('classroom-points');
+  const hint=document.createElement('p');hint.className='classroom-hint';hint.textContent='点击图片中的德语单词，听标准发音';
+  const stage=document.createElement('div');stage.className='classroom-stage';stage.append(img);
+  const readout=document.createElement('p');readout.className='classroom-readout';readout.setAttribute('role','status');readout.setAttribute('aria-live','polite');
+  const wordlist=document.createElement('div');wordlist.className='classroom-wordlist';
+  const links=new Map();const selected=[];
+  for(const [term,x1,y1,x2,y2] of classroomHotspots){
+    const item=words.find(v=>v.lessonNo===0&&v.w===term);
+    if(!item)continue;
+    const button=document.createElement('button');button.type='button';button.className='classroom-hotspot';
+    button.title='朗读 '+term;button.setAttribute('aria-label','朗读 '+term);
+    Object.assign(button.style,{left:(100*x1/795)+'%',top:(100*y1/590)+'%',width:(100*(x2-x1)/795)+'%',height:(100*(y2-y1)/590)+'%'});
+    if(!links.has(term))links.set(term,[]);links.get(term).push(button);
+    const play=()=>{
+      for(const old of selected)old.classList.remove('is-reading');selected.length=0;
+      for(const target of links.get(term)){target.classList.add('is-reading');selected.push(target)}
+      readout.textContent=term+(state.hideCn||!item.c?'':' · '+item.c);
+      speakCard(item,'word',1);
+    };
+    button.onclick=play;stage.append(button);
+    if(links.get(term).length===1){const chip=document.createElement('button');chip.type='button';chip.textContent=term;chip.onclick=play;wordlist.append(chip)}
+  }
+  visual.append(hint,stage,readout,wordlist);
+}
+
 function renderCard(forceRead=false){
   const w = state.filtered[state.index];
+  el('visual').classList.remove('classroom-points');
   const showExample=!!w&&!(level==="A1"&&w.lessonNo===0);
   el('exampleBlock').hidden=!showExample;
   el('speakEx').hidden=!showExample;
@@ -1070,7 +1110,8 @@ function renderCard(forceRead=false){
   const visual=el('visual');
   visual.textContent='';
   if(level==="A1"&&w.lessonNo===0&&typeof w.p==="string"&&w.p.length<500000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(w.p)){
-    const img=document.createElement('img');img.src=w.p;img.alt=w.w;img.decoding='async';visual.append(img);
+    const img=document.createElement('img');img.src=w.p;img.alt=w.w;img.decoding='async';
+    if(w.id==='L0-22'&&w.w==='der Kursraum')renderClassroomPoints(visual,img);else visual.append(img);
   }else visual.textContent=w.p||'📘';
   el('word').textContent = w.w;
   el('form').textContent = w.f || '—';

@@ -1123,7 +1123,7 @@ function createClassroomPanel(src,zoomMode=false){
     for(const piece of pieces){if(!piece)continue;if(keywords.includes(piece)){const mark=document.createElement('mark');mark.textContent=piece;mnemonic.append(mark)}else mnemonic.append(document.createTextNode(piece));}
     const buttons=document.createElement('div');buttons.className='classroom-gender-words';
     for(const term of group.words){
-      const chip=document.createElement('button');chip.type='button';chip.textContent=term;chip.title='朗读 '+term;chip.setAttribute('aria-label','朗读 '+term);
+      const chip=document.createElement('button');chip.type='button';const meaning=classroomMeanings[term];chip.textContent=meaning?term+' · '+meaning:term;chip.title='朗读 '+term;chip.setAttribute('aria-label','朗读 '+term+(meaning?'，'+meaning:''));
       chip.onclick=players.get(term);if(links.has(term))links.get(term).push(chip);buttons.append(chip);
     }
     row.append(title,mnemonic,buttons);wordlist.append(row);

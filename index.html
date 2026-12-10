@@ -50,6 +50,7 @@ select,input{width:100%;margin:5px 0 10px}
 .classroom-gender-words{display:flex;flex-wrap:wrap;gap:6px}
 .classroom-wordlist button{font-size:13px;padding:6px 9px;min-height:34px;background:rgba(255,255,255,.7);color:var(--gender-text);border:1px solid var(--gender-line);border-radius:7px;font-weight:650}
 .classroom-wordlist button:hover,.classroom-wordlist button:focus-visible,.classroom-wordlist button.is-reading{background:var(--gender-fill);outline:2px solid var(--gender-line);outline-offset:1px}
+.panel.classroom-only #word,.panel.classroom-only #form,.panel.classroom-only #meaning,.panel.classroom-only #translationHint,.panel.classroom-only .controls,.panel.classroom-only .navline,.panel.classroom-only #studyVoiceStatus{display:none!important}
 .classroom-mnemonic-note{font-size:12px;color:#45675b;line-height:1.6;margin:0;text-align:left}
 
 #classroomQuick{display:block;margin:12px auto 0;padding:10px 16px;font-size:14px;font-weight:700;color:#fff;background:#226b51;border:1px solid #226b51;border-radius:10px}
@@ -1154,7 +1155,9 @@ function renderClassroomPoints(visual,w){
 function renderCard(forceRead=false){
   const w = state.filtered[state.index];
   el('visual').classList.remove('classroom-points');
-  el('classroomQuick').hidden=!(w===classroomCard()&&classroomImage(w));
+  const classroomOnly=!!w&&w===classroomCard()&&classroomImage(w);
+  el('visual').closest('main').classList.toggle('classroom-only',classroomOnly);
+  el('classroomQuick').hidden=!classroomOnly;
   const showExample=!!w&&!(level==="A1"&&w.lessonNo===0);
   el('exampleBlock').hidden=!showExample;
   el('speakEx').hidden=!showExample;
@@ -1211,7 +1214,7 @@ function renderCard(forceRead=false){
   el('badgeStatus').style.background = known ? '#e6f5eb' : '#fff4df';
   el('badgeStatus').style.color = known ? '#1d6c49' : '#8a5d00';
   el('markBtn').textContent = known ? '取消已掌握' : '标记已掌握';
-  autoStudy(w,forceRead);
+  autoStudy(classroomOnly?null:w,forceRead);
 }
 
 function renderStats(){

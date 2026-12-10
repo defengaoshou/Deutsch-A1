@@ -43,9 +43,10 @@ select,input{width:100%;margin:5px 0 10px}
 .classroom-audio-status{font-size:12px;color:#45675b;margin:0;text-align:center;min-height:18px}
 .classroom-wordlist{display:flex;flex-direction:column;gap:9px;width:100%;margin-top:5px}
 .classroom-mnemonic-title{font-size:16px;margin:0;color:#19352f;text-align:left}
-.classroom-gender-row{width:100%;box-sizing:border-box;background:var(--gender-soft);color:var(--gender-text);border:1px solid var(--gender-line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}
+.classroom-gender-row{width:100%;box-sizing:border-box;background:#fff;color:var(--gender-text);border:1px solid var(--gender-line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}
 .classroom-gender-row strong{font-size:14px}
-.classroom-mnemonic{font-size:14px;line-height:1.55;margin:0;font-weight:600;white-space:pre-line}
+.classroom-mnemonic{font-size:14px;line-height:1.65;margin:0;font-weight:600;white-space:pre-line;color:#26372e}
+.classroom-mnemonic mark{background:var(--gender-fill);color:inherit;border-radius:3px;padding:1px 0;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .classroom-gender-words{display:flex;flex-wrap:wrap;gap:6px}
 .classroom-wordlist button{font-size:13px;padding:6px 9px;min-height:34px;background:rgba(255,255,255,.7);color:var(--gender-text);border:1px solid var(--gender-line);border-radius:7px;font-weight:650}
 .classroom-wordlist button:hover,.classroom-wordlist button:focus-visible,.classroom-wordlist button.is-reading{background:var(--gender-fill);outline:2px solid var(--gender-line);outline-offset:1px}
@@ -1071,6 +1072,7 @@ function renderList(){
 const classroomHotspots=[["die Tafel",27,0,116,34],["die Uhr",143,87,231,123],["die Tür",322,48,412,84],["das Plakat",692,42,784,78],["der Bleistift",297,243,397,279],["der Stuhl",537,260,628,297],["der Laptop",270,388,367,424],["die Tasche",394,388,485,424],["der Kuli",442,435,513,470],["das Handy",505,480,595,516],["das Heft",616,493,691,529],["der Kaffee",701,513,790,550],["das Buch",128,448,209,483],["der Textmarker",230,453,353,488],["das Brötchen",8,486,118,521],["der Tisch",384,488,467,522]];
 const classroomMeanings={"die Tafel":"黑板","die Uhr":"钟；表","die Tür":"门","das Plakat":"海报","der Bleistift":"铅笔","der Stuhl":"椅子","der Laptop":"笔记本电脑","die Tasche":"包","der Kuli":"圆珠笔","der Tisch":"桌子","das Handy":"手机","das Heft":"练习本；笔记本","der Kaffee":"咖啡","das Buch":"书","der Textmarker":"荧光笔","das Brötchen":"小面包","der Stift":"笔（统称）","der Marker":"记号笔"};
 const classroomGenderGroups=[{"article":"der","label":"阳性 · der","mnemonic":"铅笔圆珠笔马克笔，这些笔类都是阳。\n电脑咖啡和桌椅，工作配套也是阳。","words":["der Bleistift","der Kuli","der Textmarker","der Tisch","der Stuhl","der Laptop","der Kaffee"]},{"article":"das","label":"中性 · das","mnemonic":"海报书本练习本，这些纸质都是中。\n手机男女整天用，这个也得归为中。\n以chen结尾都是“小”，名词一定是中性。","words":["das Plakat","das Buch","das Heft","das Handy","das Brötchen"]},{"article":"die","label":"阴性 · die","mnemonic":"黑板钟表以及门，墙上物品是阴性。\n女性酷爱背包包，包包一定是阴性。","words":["die Tafel","die Uhr","die Tür","die Tasche"]}];
+const classroomMnemonicKeywords={der:['铅笔圆珠笔马克笔','电脑咖啡','桌椅'],das:['海报书本练习本','手机','chen结尾都是“小”'],die:['黑板钟表','门','包包']};
 function classroomCard(){return level==="A1"?words.find(w=>w.lessonNo===0&&(w.id==="L0-22"||String(w.w).trim().toLowerCase()==="der kursraum")):null}
 function classroomImage(w){return !!w&&typeof w.p==="string"&&w.p.length<500000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(w.p)}
 function createClassroomPanel(src,zoomMode=false){
@@ -1115,7 +1117,9 @@ function createClassroomPanel(src,zoomMode=false){
   for(const group of classroomGenderGroups){
     const row=document.createElement('div');row.className='classroom-gender-row classroom-'+group.article;
     const title=document.createElement('strong');title.textContent=group.label+' · '+group.words.length+' 个';
-    const mnemonic=document.createElement('p');mnemonic.className='classroom-mnemonic';mnemonic.textContent=group.mnemonic;
+    const mnemonic=document.createElement('p');mnemonic.className='classroom-mnemonic';const keywords=classroomMnemonicKeywords[group.article]||[];
+    const pieces=group.mnemonic.split(new RegExp('('+keywords.join('|')+')','g'));
+    for(const piece of pieces){if(!piece)continue;if(keywords.includes(piece)){const mark=document.createElement('mark');mark.textContent=piece;mnemonic.append(mark)}else mnemonic.append(document.createTextNode(piece));}
     const buttons=document.createElement('div');buttons.className='classroom-gender-words';
     for(const term of group.words){
       const chip=document.createElement('button');chip.type='button';chip.textContent=term;chip.title='朗读 '+term;chip.setAttribute('aria-label','朗读 '+term);

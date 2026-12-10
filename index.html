@@ -30,12 +30,27 @@ select,input{width:100%;margin:5px 0 10px}
 .classroom-stage img{display:block;width:100%;height:100%;max-width:none;object-fit:fill;border-radius:8px;margin:0;user-select:none}
 .classroom-stage.is-inline img{cursor:zoom-in}
 .classroom-hotspot{position:absolute;display:block;min-width:0;min-height:0;padding:0;border:1px solid #287a62aa;border-radius:4px;background:rgba(255,255,255,.08);box-shadow:none;cursor:pointer;touch-action:manipulation;z-index:2}
-.classroom-hotspot:hover,.classroom-hotspot:focus-visible,.classroom-hotspot.is-reading{background:rgba(255,221,104,.4);border-color:#a36d00;outline:2px solid #a36d00;outline-offset:1px}
+.classroom-der{--gender-fill:rgba(255,218,55,.48);--gender-line:#a77a00;--gender-soft:#fff5cc;--gender-text:#614800}
+.classroom-die{--gender-fill:rgba(76,159,255,.43);--gender-line:#2465bc;--gender-soft:#e4f0ff;--gender-text:#17457f}
+.classroom-das{--gender-fill:rgba(69,207,111,.45);--gender-line:#24864a;--gender-soft:#e5f8e8;--gender-text:#175c32}
+.classroom-hotspot.classroom-der,.classroom-hotspot.classroom-die,.classroom-hotspot.classroom-das{background:var(--gender-fill);border-color:var(--gender-line)}
+.classroom-hotspot:hover,.classroom-hotspot:focus-visible,.classroom-hotspot.is-reading{outline:3px solid var(--gender-line,#226b51);outline-offset:1px;z-index:3}
+.classroom-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.classroom-legend span{font-size:12px;font-weight:700;color:var(--gender-text);background:var(--gender-soft);border:1px solid var(--gender-line);border-radius:6px;padding:4px 9px}
+
 .classroom-hint{font-size:13px;text-align:center;color:#45675b;margin:0;line-height:1.5}
 .classroom-readout{font-size:16px;font-weight:700;color:#195b45;text-align:center;margin:0;min-height:22px}
 .classroom-audio-status{font-size:12px;color:#45675b;margin:0;text-align:center;min-height:18px}
-.classroom-wordlist{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
-.classroom-wordlist button{font-size:13px;padding:6px 9px;min-height:34px}
+.classroom-wordlist{display:flex;flex-direction:column;gap:9px;width:100%;margin-top:5px}
+.classroom-mnemonic-title{font-size:16px;margin:0;color:#19352f;text-align:left}
+.classroom-gender-row{width:100%;box-sizing:border-box;background:var(--gender-soft);color:var(--gender-text);border:1px solid var(--gender-line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}
+.classroom-gender-row strong{font-size:14px}
+.classroom-mnemonic{font-size:14px;line-height:1.55;margin:0;font-weight:600}
+.classroom-gender-words{display:flex;flex-wrap:wrap;gap:6px}
+.classroom-wordlist button{font-size:13px;padding:6px 9px;min-height:34px;background:rgba(255,255,255,.7);color:var(--gender-text);border:1px solid var(--gender-line);border-radius:7px;font-weight:650}
+.classroom-wordlist button:hover,.classroom-wordlist button:focus-visible,.classroom-wordlist button.is-reading{background:var(--gender-fill);outline:2px solid var(--gender-line);outline-offset:1px}
+.classroom-mnemonic-note{font-size:12px;color:#45675b;line-height:1.6;margin:0;text-align:left}
+
 #classroomQuick{display:block;margin:12px auto 0;padding:10px 16px;font-size:14px;font-weight:700;color:#fff;background:#226b51;border:1px solid #226b51;border-radius:10px}
 #classroomQuick[hidden]{display:none!important}
 #classroomZoom{width:min(96vw,1000px);max-width:96vw;max-height:92vh;padding:14px;box-sizing:border-box;overflow:auto}
@@ -1055,21 +1070,24 @@ function renderList(){
 // Coordinates follow the existing 795 × 590 classroom illustration, scaled to the displayed image.
 const classroomHotspots=[["die Tafel",27,0,116,34],["der Stuhl",4,36,121,65],["der Tisch",4,67,113,96],["der Stift",4,97,116,126],["der Marker",4,127,137,154],["der Laptop",4,155,137,185],["das Buch",4,188,121,213],["das Heft",4,215,109,240],["die Uhr",143,87,231,123],["die Tür",322,48,412,84],["das Plakat",692,42,784,78],["der Bleistift",297,243,397,279],["der Stuhl",537,260,628,297],["der Laptop",270,388,367,424],["die Tasche",394,388,485,424],["der Kuli",442,435,513,470],["das Handy",505,480,595,516],["das Heft",616,493,691,529],["der Kaffee",701,513,790,550],["das Buch",128,448,209,483],["der Textmarker",230,453,353,488],["das Brötchen",8,486,118,521],["der Tisch",384,488,467,522]];
 const classroomMeanings={"die Tafel":"黑板","die Uhr":"钟；表","die Tür":"门","das Plakat":"海报","der Bleistift":"铅笔","der Stuhl":"椅子","der Laptop":"笔记本电脑","die Tasche":"包","der Kuli":"圆珠笔","der Tisch":"桌子","das Handy":"手机","das Heft":"练习本；笔记本","der Kaffee":"咖啡","das Buch":"书","der Textmarker":"荧光笔","das Brötchen":"小面包","der Stift":"笔（统称）","der Marker":"记号笔"};
+const classroomGenderGroups=[{"article":"der","label":"阳性 · der","mnemonic":"五支笔都 der，桌椅电脑咖啡跟着 der。","words":["der Bleistift","der Stift","der Kuli","der Marker","der Textmarker","der Tisch","der Stuhl","der Laptop","der Kaffee"]},{"article":"die","label":"阴性 · die","mnemonic":"黑板、时钟、门和包，四个 die，一起记牢。","words":["die Tafel","die Uhr","die Tür","die Tasche"]},{"article":"das","label":"中性 · das","mnemonic":"海报书本练习本，手机小面包，全是 das。","words":["das Plakat","das Buch","das Heft","das Handy","das Brötchen"]}];
 function classroomCard(){return level==="A1"?words.find(w=>w.lessonNo===0&&(w.id==="L0-22"||String(w.w).trim().toLowerCase()==="der kursraum")):null}
 function classroomImage(w){return !!w&&typeof w.p==="string"&&w.p.length<500000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(w.p)}
 function createClassroomPanel(src,zoomMode=false){
   const panel=document.createElement('div');panel.className='classroom-panel';
-  const hint=document.createElement('p');hint.className='classroom-hint';hint.textContent=zoomMode?'点击图中的德语词汇，或点击下方单词朗读。放大后可左右滑动。':'点击绿色框内的德语词汇点读；点击图片空白处可放大。';
+  const hint=document.createElement('p');hint.className='classroom-hint';hint.textContent=zoomMode?'点击彩色词汇或下方单词朗读；放大后可左右滑动。':'点击图中彩色词汇点读；点击图片空白处可放大。';
+  const legend=document.createElement('div');legend.className='classroom-legend';
+  for(const [article,label] of [['der','der 阳性 · 黄'],['die','die 阴性 · 蓝'],['das','das 中性 · 绿']]){const badge=document.createElement('span');badge.className='classroom-'+article;badge.textContent=label;legend.append(badge)}
   const stage=document.createElement('div');stage.className='classroom-stage'+(zoomMode?'':' is-inline');
   const img=document.createElement('img');img.src=src;img.alt='Der Kursraum';img.draggable=false;img.decoding='async';stage.append(img);
   if(!zoomMode)img.onclick=openClassroomZoom;
   const readout=document.createElement('p');readout.className='classroom-readout';readout.setAttribute('aria-live','polite');readout.textContent='请选择一个单词';
   const audioStatus=document.createElement('p');audioStatus.className='classroom-audio-status';audioStatus.setAttribute('role','status');
   const wordlist=document.createElement('div');wordlist.className='classroom-wordlist';
-  const links=new Map();let request=0;
+  const links=new Map(),players=new Map();let request=0;
   for(const [term,x1,y1,x2,y2] of classroomHotspots){
     const item=words.find(v=>v.lessonNo===0&&String(v.w).trim()===term)||{w:term,c:classroomMeanings[term]||'',lessonNo:0};
-    const button=document.createElement('button');button.type='button';button.className='classroom-hotspot';
+    const button=document.createElement('button');button.type='button';button.className='classroom-hotspot classroom-'+term.split(' ')[0];
     button.title='朗读 '+term;button.setAttribute('aria-label','朗读 '+term);
     Object.assign(button.style,{left:(100*x1/795)+'%',top:(100*y1/590)+'%',width:(100*(x2-x1)/795)+'%',height:(100*(y2-y1)/590)+'%'});
     if(!links.has(term))links.set(term,[]);links.get(term).push(button);
@@ -1090,10 +1108,24 @@ function createClassroomPanel(src,zoomMode=false){
       }catch(err){if(now===request&&panel.isConnected)audioStatus.textContent='朗读失败，请重新点击。'}
     };
     button.onclick=play;stage.append(button);
-    if(links.get(term).length===1){const chip=document.createElement('button');chip.type='button';chip.textContent=term;chip.onclick=play;wordlist.append(chip)}
+    if(!players.has(term))players.set(term,play);
   }
+  const mnemonicTitle=document.createElement('h3');mnemonicTitle.className='classroom-mnemonic-title';mnemonicTitle.textContent='教室词性记忆口诀';
+  wordlist.append(mnemonicTitle);
+  for(const group of classroomGenderGroups){
+    const row=document.createElement('div');row.className='classroom-gender-row classroom-'+group.article;
+    const title=document.createElement('strong');title.textContent=group.label+' · '+group.words.length+' 个';
+    const mnemonic=document.createElement('p');mnemonic.className='classroom-mnemonic';mnemonic.textContent=group.mnemonic;
+    const buttons=document.createElement('div');buttons.className='classroom-gender-words';
+    for(const term of group.words){
+      const chip=document.createElement('button');chip.type='button';chip.textContent=term;chip.title='朗读 '+term;chip.setAttribute('aria-label','朗读 '+term);
+      chip.onclick=players.get(term);if(links.has(term))links.get(term).push(chip);buttons.append(chip);
+    }
+    row.append(title,mnemonic,buttons);wordlist.append(row);
+  }
+  const note=document.createElement('p');note.className='classroom-mnemonic-note';note.textContent='口诀只用于图中的单词。墙上的海报是 das Plakat，并非所有墙上物品都是 die；-chen 是指小后缀时，名词一定用 das，例如 das Brötchen。';wordlist.append(note);
   const scroll=document.createElement('div');scroll.className=zoomMode?'classroom-scroll':'classroom-panel';scroll.append(stage);
-  panel.append(hint,readout,audioStatus,scroll,wordlist);
+  panel.append(hint,legend,readout,audioStatus,scroll,wordlist);
   return {panel,stage,scroll};
 }
 function openClassroomZoom(){

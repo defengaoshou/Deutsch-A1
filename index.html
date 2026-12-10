@@ -935,7 +935,7 @@ function courseLabel(level){return level==="B1_GOETHE"?"歌德 B1 备考词汇":
 async function loadCourse(level,btn){
  btn.disabled=true;say("正在读取已授权词库…");
  try{
-  const rows=await allRows("vocabulary","select=id,level,lesson_no,sort_order,word,word_form,meaning_zh,example_de,example_zh,visual"+(level==="B1_GOETHE"?",exam_details":"")+"&level=eq."+encodeURIComponent(level)+"&order=lesson_no.asc,sort_order.asc,id.asc");
+  const rows=await allRows("vocabulary","select=id,level,lesson_no,sort_order,word,word_form,meaning_zh,example_de,example_zh,visual"+((level==="B1_GOETHE"||level==="A1")?",exam_details":"")+"&level=eq."+encodeURIComponent(level)+"&order=lesson_no.asc,sort_order.asc,id.asc");
   if(!rows.length){say("该课程暂无可访问词汇。");return}
   const progress=await allRows("learning_progress","select=vocabulary_id,mastered,wrong_count&user_id=eq."+encodeURIComponent(identity.id)+"&level=eq."+encodeURIComponent(level)+"&order=vocabulary_id.asc");
   ui("studyTitle").textContent=courseLabel(level)+" · 单词学习室";ui("studySubtitle").textContent="DEUTSCH / "+(level==="B1_GOETHE"?"GOETHE B1":level)+" / WORTSTUDIO";ui("cardCount").textContent="共 "+rows.length+" 个单词卡";ui("levelBadge").textContent=(level==="B1_GOETHE"?"备考类别：B1":"教材等级："+level);
@@ -1103,11 +1103,26 @@ function createClassroomPanel(src,zoomMode=false){
       const now=++request;stopSpeech();
       let error='';
       try{
-        const ok=await germanAudioPlay(item.w,1,message=>{
+        const recording=classroomCard()?.x?.classroom_audio?.[term];
+        const notify=message=>{
           if(now!==request||!panel.isConnected)return;
           error=message||'';audioStatus.textContent=message||'正在朗读…';
-        },recordingPathFor(item,'word'),level);
-        if(now===request&&panel.isConnected)audioStatus.textContent=ok?'朗读完成':(error||'声音未播放，请重新点击。');
+        };
+        if(!recording||typeof recording.mp3!=='string'||!/^data:audio\/mpeg;base64,[A-Za-z0-9+/=]+$/.test(recording.mp3)){
+          audioStatus.textContent='教室原声尚未导入，暂用原有朗读。';
+          const ok=await germanAudioPlay(item.w,1,notify,recordingPathFor(item,'word'),level);
+          if(now===request&&panel.isConnected)audioStatus.textContent=ok?'原声尚未导入 · 朗读完成':(error||'声音未播放，请重新点击。');
+          return;
+        }
+        readout.textContent=term+' · '+recording.plural+(state.hideCn||!item.c?'':' · '+item.c);
+        const raw=atob(recording.mp3.slice('data:audio/mpeg;base64,'.length));
+        const bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0)).buffer;
+        const media={dataURL:recording.mp3,bytes};
+        textbookPrepareGesture();
+        const token=germanAudioToken;
+        let ok=await textbookNative(media,1,token,notify);
+        if(!ok&&textbookIOS&&token===germanAudioToken)ok=await textbookWebAudio(media,1,token,notify);
+        if(now===request&&panel.isConnected&&token===germanAudioToken)audioStatus.textContent=ok?'教材原声 · 单数 + 复数 · 完成':(error||'声音未播放，请重新点击。');
       }catch(err){if(now===request&&panel.isConnected)audioStatus.textContent='朗读失败，请重新点击。'}
     };
     button.onclick=play;stage.append(button);
